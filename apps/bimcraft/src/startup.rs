@@ -138,7 +138,7 @@ fn trimmed(path: &Path) {
 
 /// What a start tells the user: a message box on Windows, where a release build has no console to print to.
 pub fn tell(language: Lang, what: &str, files: Option<&Files>) {
-    let word = |s: &'static str| lang::translated_in(language, s).unwrap_or(s);
+    let word = |s: &'static str| bimcraft_ui_egui::brand::rebrand(lang::translated_in(language, s).unwrap_or(s)); // BIMObras: a marca
     let body = match files {
         Some(f) => word(ui_msg!("{}\n\nThe details are in {}.")).replacen("{}", what, 1).replacen("{}", &f.log.display().to_string(), 1),
         None => what.to_string(),

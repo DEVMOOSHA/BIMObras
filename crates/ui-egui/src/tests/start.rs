@@ -39,7 +39,10 @@ fn the_start_page_offers_new_and_open_and_says_where_the_source_is() {
     assert!(h.query_by_label("Architecture").is_none(), "no ribbon behind it");
     h.get_by_label("Open…");
     h.get_by_label("No recent projects yet");
-    h.get_by_label("Source code on GitHub");
+    // BIMObras: o link é o do Obras, e o crédito ao original vai em texto simples.
+    h.get_by_label(crate::brand::SITE);
+    h.get_by_label(crate::brand::BASED_ON);
+    assert!(h.query_by_label("Source code on GitHub").is_none());
     h.get_by_label("This copy doesn't look for updates.");
     assert!(h.query_by_label("Back to Project").is_none(), "an empty project is nothing to go back to");
     press(&mut h, "New Project");

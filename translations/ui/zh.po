@@ -14207,7 +14207,7 @@ msgstr "轮廓 2"
 msgid "Profile 2: sketch the profile at the path's end, square to it"
 msgstr "轮廓 2：在路径终点处绘制轮廓，与路径垂直"
 
-#: apps/bimcraft/src/main.rs:384
+#: apps/bimcraft/src/main.rs:378
 #: crates/core/src/title_starters.rs:35
 #: crates/core/src/title_starters.rs:55
 #: crates/core/src/title_starters.rs:75
@@ -17289,10 +17289,6 @@ msgstr "排序/成组"
 #: crates/ui-egui/src/shortcuts.rs:3347
 msgid "Source"
 msgstr ""
-
-#: crates/ui-egui/src/start.rs:464
-msgid "Source code on GitHub"
-msgstr "GitHub 上的源代码"
 
 #: crates/ui-egui/src/codes/tree.rs:361
 msgid "Source:"
@@ -24483,3 +24479,6 @@ msgstr "上"
 #: crates/ui-egui/src/dock.rs:930
 #~ msgid "Plugin panel"
 #~ msgstr ""
+#: crates/ui-egui/src/start.rs:464
+#~ msgid "Source code on GitHub"
+#~ msgstr "GitHub 上的源代码"

@@ -1,0 +1,102 @@
+//! A marca do BIMObras na janela: o nome, o id, o crédito e os endereços ficam todos aqui.
+//!
+//! O BIMObras é o BIMCraft (MIT OR Apache-2.0) com outra marca, para o Obras (obras.eng.br). Para trazer o que muda no
+//! original sem conflito, o resto do código continua com os textos do BIMCraft: a tradução (`lang::t`, `lang::tc` e, por
+//! elas, `lang::tf`) passa cada texto por [`rebrand`], que troca o nome na hora de mostrar, e as chaves dos catálogos não
+//! mudam. O que não passa pela tradução (o título da janela, o logotipo em texto da página inicial) usa [`SHOWN`].
+//!
+//! Nos testes deste crate a marca fica desligada ([`ON`]): eles são os do original, que procuram os rótulos do BIMCraft, e
+//! continuam iguais aos de lá, para o merge com o original ficar limpo. A troca em si é testada aqui embaixo, e o app de
+//! verdade (`apps/bimcraft`) usa este crate sem `cfg(test)`, com a marca ligada.
+
+use std::collections::HashMap;
+use std::sync::{Mutex, OnceLock};
+
+/// O nome do programa, como a janela, a página inicial e o instalador o mostram.
+pub const NAME: &str = bimcraft_core::brand::NAME;
+
+/// O id do aplicativo: o `app_id` do Wayland e a classe do X11 (o `.desktop` de mesmo nome) e o pacote do macOS.
+pub const APP_ID: &str = "br.eng.obras.bim";
+
+/// O crédito ao original, em texto simples (não passa por [`rebrand`], que trocaria o nome dele).
+pub const BASED_ON: &str = "Baseado no BIMCraft, de IPedrax.";
+
+/// Onde está o código do original.
+pub const UPSTREAM_URL: &str = "https://github.com/IPedrax/BIMCraft";
+
+/// O sistema de que o BIMObras faz parte.
+pub const SITE_URL: &str = "https://obras.eng.br";
+
+/// O endereço do Obras como texto de link: `obras.eng.br`.
+pub const SITE: &str = "obras.eng.br";
+
+/// O crédito ao original no rodapé da página inicial, entre pontos, depois do link do Obras: `· Baseado no BIMCraft, de
+/// IPedrax. ·`, em texto simples (passar o mouse mostra o endereço do original).
+pub fn credit(ui: &mut egui::Ui) {
+    let muted = crate::style::pal().muted;
+    ui.label(egui::RichText::new("·").color(muted));
+    ui.label(egui::RichText::new(BASED_ON).color(muted)).on_hover_text(UPSTREAM_URL);
+    ui.label(egui::RichText::new("·").color(muted));
+}
+
+/// Se a marca aparece: sempre no app; nos testes deste crate, não (veja o começo do arquivo).
+pub const ON: bool = !cfg!(test);
+
+/// O nome que o código do original usa e que a marca troca.
+const UPSTREAM_NAME: &str = "BIMCraft";
+
+/// O nome que a janela mostra onde o texto não passa pela tradução: [`NAME`], e o do original nos testes deste crate.
+pub const SHOWN: &str = if ON { NAME } else { UPSTREAM_NAME };
+
+/// `text` como a janela o mostra: com o nome do original trocado pelo do BIMObras (nos testes deste crate, igual).
+pub fn rebrand(text: &str) -> &str {
+    if ON { swap(text) } else { text }
+}
+
+/// `text` com o nome do original trocado pelo do BIMObras. Sem o nome, devolve o próprio texto; com ele, uma cópia guardada
+/// uma vez só por texto: os textos da interface são poucos e fixos, e `lang::t` devolve `&str`.
+fn swap(text: &str) -> &str {
+    if !text.contains(UPSTREAM_NAME) {
+        return text;
+    }
+    static CACHE: OnceLock<Mutex<HashMap<String, &'static str>>> = OnceLock::new();
+    let cache = CACHE.get_or_init(|| Mutex::new(HashMap::new()));
+    let Ok(mut cache) = cache.lock() else { return text };
+    if let Some(done) = cache.get(text) {
+        return done;
+    }
+    let done: &'static str = Box::leak(text.replace(UPSTREAM_NAME, NAME).into_boxed_str());
+    cache.insert(text.to_string(), done);
+    done
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_troca_poe_o_nome_do_bimobras_e_deixa_o_resto() {
+        assert_eq!(swap("BIMCraft project or IFC"), "BIMObras project or IFC");
+        assert_eq!(swap("O BIMCraft 0.5.0 está disponível."), "O BIMObras 0.5.0 está disponível.");
+        assert_eq!(swap("Close BIMCraft? BIMCraft's own"), "Close BIMObras? BIMObras's own");
+        assert_eq!(swap("Wall"), "Wall");
+        // A segunda vez vem da memória, igual.
+        assert_eq!(swap("BIMCraft project or IFC"), "BIMObras project or IFC");
+    }
+
+    #[test]
+    fn os_formatos_do_original_nao_mudam_de_nome() {
+        // Só o que se mostra troca: as chaves dos catálogos e os nomes que vão nos arquivos ficam os do BIMCraft.
+        assert_eq!(UPSTREAM_NAME, "BIMCraft");
+        assert!(BASED_ON.contains("BIMCraft") && BASED_ON.contains("IPedrax"), "o crédito nomeia o original");
+        assert!(!NAME.contains("AMMOC") && !APP_ID.contains("ammoc"));
+    }
+
+    #[test]
+    fn nos_testes_do_crate_a_janela_fala_como_o_original() {
+        const { assert!(!ON) };
+        assert_eq!(SHOWN, "BIMCraft");
+        assert_eq!(rebrand("BIMCraft project"), "BIMCraft project");
+        assert_eq!(crate::lang::t("BIMCraft project"), "BIMCraft project");
+    }
+}

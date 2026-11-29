@@ -216,7 +216,7 @@ pub(crate) fn assume_cjk_font(ctx: &Context) {
 
 /// `english` in the interface's language.
 pub fn t(english: &str) -> &str {
-    translated_in(get(), english).unwrap_or(english)
+    crate::brand::rebrand(translated_in(get(), english).unwrap_or(english)) // BIMObras: a marca (`brand.rs`); `tf` passa por aqui
 }
 
 /// `english` in `lang`, when a non-English interface catalog has a finished translation.
@@ -237,7 +237,7 @@ pub fn translated(language: Language, english: &str) -> Option<&'static str> {
 
 /// A message whose meaning is distinguished by a PO `msgctxt`.
 pub fn tc<'a>(context: &str, english: &'a str) -> &'a str {
-    bimcraft_i18n::translated(CATALOGS, get().code(), context, english).unwrap_or(english)
+    crate::brand::rebrand(bimcraft_i18n::translated(CATALOGS, get().code(), context, english).unwrap_or(english))
 }
 
 /// `template` translated, its `{}`s filled with `args` in order.

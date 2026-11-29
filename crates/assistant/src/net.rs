@@ -74,7 +74,8 @@ fn agent(https_only: bool) -> Agent {
         .http_status_as_error(false)
         .timeout_connect(Some(Duration::from_secs(10)))
         .timeout_global(Some(WAIT))
-        .user_agent(format!("BIMCraft/{} (+https://github.com/IPedrax/BIMCraft)", env!("CARGO_PKG_VERSION")))
+        // BIMObras: o programa e o site da marca.
+        .user_agent(format!("{}/{} (+https://obras.eng.br)", bimcraft_core::brand::NAME, env!("CARGO_PKG_VERSION")))
         .build()
         .into()
 }
