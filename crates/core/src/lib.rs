@@ -18,6 +18,7 @@ pub mod bath;
 pub mod bima;
 pub mod bimc;
 pub mod bounds;
+pub mod brand;
 pub mod bridge;
 pub mod building_demand;
 pub mod cad;
