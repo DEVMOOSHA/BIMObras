@@ -3,27 +3,29 @@
 # para desenhar o SVG (headless, fundo transparente), o sips para reduzir, o iconutil para o .icns e um pouco de Python
 # (só a biblioteca padrão) para o .ico.
 #
-#   packaging/obras/icones.sh <arquivo.svg> [pasta]
+#   packaging/obras/icones.sh [arquivo.svg] [pasta]
 #
-# A pasta é assets/app-icon quando não é dada; dê outra (uma pasta temporária) para ver o resultado antes de aplicar.
+# A fonte única do ícone é assets/app-icon/bimcraft.svg: sem argumentos, o script regenera tudo a partir dela. Com outro SVG,
+# ele vira a fonte (é copiado para lá). A pasta é assets/app-icon quando não é dada; dê outra (uma pasta temporária) para
+# ver o resultado antes de aplicar.
 # Escreve, com os nomes que o código e os instaladores já leem:
-#   bimcraft.svg                 o próprio SVG (o README e o Linux usam)
+#   bimcraft.svg                 o próprio SVG, a fonte (o README e o Linux usam)
 #   bimcraft-1024.png, -256, -64 o ícone em PNG (o -256 é o da janela, `apps/bimcraft/src/main.rs`)
 #   bimcraft-macos-1024.png      o do Mac, na grade da Apple: corpo de 824 px numa tela de 1024
 #   bimcraft.icns                o do app do Mac (packaging/macos/package.sh), do 16 ao 1024, com os @2x
 #   bimcraft.ico                 o do Windows (o bimcraft.exe, pelo apps/bimcraft/build.rs, e o instalador): 16 a 256 px
 #   hicolor/<n>x<n>/apps/…png    os do Linux (16 a 512) e hicolor/scalable/apps/…svg
-# O logotipo da página inicial não é imagem: é desenhado no código (`logo` em crates/ui-egui/src/start.rs).
+# A página inicial e a tela de entrada mostram o bimcraft-256.png (`brand::icone` em crates/ui-egui/src/brand.rs).
 #
 # O Chrome pode ser outro: CHROME=/caminho/do/chrome packaging/obras/icones.sh …
 set -euo pipefail
 
-if [ $# -lt 1 ] || [ $# -gt 2 ]; then
-  sed -n '2,17p' "$0"
+if [ $# -gt 2 ] || [ "${1:-}" = "-h" ] || [ "${1:-}" = "--help" ]; then
+  sed -n '2,20p' "$0"
   exit 2
 fi
-SVG="$1"
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+SVG="${1:-$ROOT/assets/app-icon/bimcraft.svg}"
 OUT="${2:-$ROOT/assets/app-icon}"
 CHROME="${CHROME:-/Applications/Google Chrome.app/Contents/MacOS/Google Chrome}"
 # O nome que os ícones do Linux levam (o do .desktop do original, que o Linux ainda usa).
@@ -62,7 +64,8 @@ EOF
 for n in 16 24 32 48 64 128 256 512 1024; do
   desenha "$n" "$n" "$WORK/$n.png"
 done
-cp "$SVG" "$OUT/bimcraft.svg"
+# O SVG pode já ser o da pasta (a fonte única): então não há o que copiar.
+[ "$SVG" -ef "$OUT/bimcraft.svg" ] || cp "$SVG" "$OUT/bimcraft.svg"
 for n in 1024 256 64; do
   cp "$WORK/$n.png" "$OUT/bimcraft-$n.png"
 done
@@ -104,4 +107,3 @@ mkdir -p "$OUT/hicolor/scalable/apps"
 cp "$SVG" "$OUT/hicolor/scalable/apps/$ID.svg"
 
 echo "ícones escritos em $OUT"
-echo "lembrete: o logotipo da página inicial é desenhado no código (crates/ui-egui/src/start.rs, fn logo)"

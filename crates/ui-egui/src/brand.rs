@@ -39,6 +39,26 @@ pub fn credit(ui: &mut egui::Ui) {
     ui.label(egui::RichText::new("·").color(muted));
 }
 
+/// O ícone do BIMObras (`assets/app-icon/bimcraft-256.png`, gerado de `bimcraft.svg` por `packaging/obras/icones.sh`),
+/// desenhado em `r`: na página inicial e na tela de entrada com a conta do Obras. A textura é feita uma vez por contexto.
+pub fn icone(ui: &egui::Ui, r: egui::Rect) {
+    const PNG: &[u8] = include_bytes!("../../../assets/app-icon/bimcraft-256.png");
+    let id = egui::Id::new("bimobras-icone");
+    let textura = ui.ctx().data(|d| d.get_temp::<Option<egui::TextureHandle>>(id)).unwrap_or_else(|| {
+        let feita = eframe::icon_data::from_png_bytes(PNG).ok().map(|png| {
+            let imagem = egui::ColorImage::from_rgba_unmultiplied([png.width as usize, png.height as usize], &png.rgba);
+            let opcoes = egui::TextureOptions::LINEAR.with_mipmap_mode(Some(egui::TextureFilter::Linear));
+            ui.ctx().load_texture("bimobras-icone", imagem, opcoes)
+        });
+        ui.ctx().data_mut(|d| d.insert_temp(id, feita.clone()));
+        feita
+    });
+    if let Some(textura) = textura {
+        let uv = egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0));
+        ui.painter().image(textura.id(), r, uv, egui::Color32::WHITE);
+    }
+}
+
 /// Se a marca aparece: sempre no app; nos testes deste crate, não (veja o começo do arquivo).
 pub const ON: bool = !cfg!(test);
 
