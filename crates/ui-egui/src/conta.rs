@@ -54,7 +54,7 @@ impl BimApp {
         if barra {
             self.start_title_bar(ui);
         }
-        tela_de_entrada(ui, &conta, &painel);
+        tela_de_entrada(ui, &conta, &painel, barra);
         if barra {
             crate::titlebar::frame(ui);
         }
@@ -106,9 +106,11 @@ impl BimApp {
 
 /// A tela de entrada, como a do InfraObras: o fundo escuro na janela inteira e, no meio, o cartão com o ícone, o que fazer, o
 /// botão de entrar, o de conferir de novo, o aviso do Obras e a última conta.
-fn tela_de_entrada(ui: &mut Ui, conta: &EmSegundoPlano, painel: &Painel) {
+fn tela_de_entrada(ui: &mut Ui, conta: &EmSegundoPlano, painel: &Painel, barra: bool) {
     let ctx = ui.ctx().clone();
-    ui.painter().rect_filled(ui.max_rect(), 0.0, FUNDO);
+    // O fundo vai até as bordas da janela (o `ui` de cima tem margem), abaixo da barra de título quando a janela tem a própria.
+    let fundo = if barra { ctx.content_rect().intersect(egui::Rect::everything_below(ui.max_rect().top())) } else { ctx.content_rect() };
+    ctx.layer_painter(egui::LayerId::background()).rect_filled(fundo, 0.0, FUNDO);
     let agora = ctx.input(|i| i.time);
     let pedido_em = ctx.data(|d| d.get_temp::<Option<f64>>(pedido_id())).flatten();
     let recente = pedido_em.is_some_and(|t| agora - t < ATE_A_CONTA_RESPONDER);

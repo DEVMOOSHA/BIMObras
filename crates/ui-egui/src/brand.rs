@@ -3,11 +3,12 @@
 //! O BIMObras é o BIMCraft (MIT OR Apache-2.0) com outra marca, para o Obras (obras.eng.br). Para trazer o que muda no
 //! original sem conflito, o resto do código continua com os textos do BIMCraft: a tradução (`lang::t`, `lang::tc` e, por
 //! elas, `lang::tf`) passa cada texto por [`rebrand`], que troca o nome na hora de mostrar, e as chaves dos catálogos não
-//! mudam. O que não passa pela tradução (o título da janela, o logotipo em texto da página inicial) usa [`SHOWN`].
+//! mudam. O que não passa pela tradução (o título da janela, o logotipo em texto da página inicial) usa [`shown`].
 //!
-//! Nos testes deste crate a marca fica desligada ([`ON`]): eles são os do original, que procuram os rótulos do BIMCraft, e
-//! continuam iguais aos de lá, para o merge com o original ficar limpo. A troca em si é testada aqui embaixo, e o app de
-//! verdade (`apps/bimcraft`) usa este crate sem `cfg(test)`, com a marca ligada.
+//! Nos testes deste crate a marca fica desligada ([`ligada`]): eles são os do original, que procuram os rótulos do BIMCraft, e
+//! continuam iguais aos de lá, para o merge com o original ficar limpo. A troca em si é testada aqui embaixo; um teste que quer
+//! ver a janela como o app a mostra liga a marca na thread dele (`ligar_neste_teste`). O app de verdade (`apps/bimcraft`) usa
+//! este crate sem `cfg(test)`, com a marca sempre ligada.
 
 use std::collections::HashMap;
 use std::sync::{Mutex, OnceLock};
@@ -59,18 +60,46 @@ pub fn icone(ui: &egui::Ui, r: egui::Rect) {
     }
 }
 
+std::thread_local! {
+    /// Se a marca aparece nesta thread: sempre no app; nos testes deste crate, só onde um teste a liga.
+    static LIGADA: std::cell::Cell<bool> = const { std::cell::Cell::new(!cfg!(test)) };
+}
+
 /// Se a marca aparece: sempre no app; nos testes deste crate, não (veja o começo do arquivo).
-pub const ON: bool = !cfg!(test);
+pub fn ligada() -> bool {
+    LIGADA.with(std::cell::Cell::get)
+}
+
+/// Liga a marca na thread do teste (a do `Harness`), para a janela aparecer como no app, até o que volta ser solto (uma thread
+/// pode rodar outros testes depois).
+#[cfg(test)]
+pub(crate) fn ligar_neste_teste() -> Ligada {
+    LIGADA.with(|l| l.set(true));
+    Ligada
+}
+
+/// A marca ligada num teste; solta, desliga de novo.
+#[cfg(test)]
+pub(crate) struct Ligada;
+
+#[cfg(test)]
+impl Drop for Ligada {
+    fn drop(&mut self) {
+        LIGADA.with(|l| l.set(false));
+    }
+}
 
 /// O nome que o código do original usa e que a marca troca.
 const UPSTREAM_NAME: &str = "BIMCraft";
 
 /// O nome que a janela mostra onde o texto não passa pela tradução: [`NAME`], e o do original nos testes deste crate.
-pub const SHOWN: &str = if ON { NAME } else { UPSTREAM_NAME };
+pub fn shown() -> &'static str {
+    if ligada() { NAME } else { UPSTREAM_NAME }
+}
 
 /// `text` como a janela o mostra: com o nome do original trocado pelo do BIMObras (nos testes deste crate, igual).
 pub fn rebrand(text: &str) -> &str {
-    if ON { swap(text) } else { text }
+    if ligada() { swap(text) } else { text }
 }
 
 /// `text` com o nome do original trocado pelo do BIMObras. Sem o nome, devolve o próprio texto; com ele, uma cópia guardada
@@ -114,9 +143,24 @@ mod tests {
 
     #[test]
     fn nos_testes_do_crate_a_janela_fala_como_o_original() {
-        const { assert!(!ON) };
-        assert_eq!(SHOWN, "BIMCraft");
+        assert!(!ligada());
+        assert_eq!(shown(), "BIMCraft");
         assert_eq!(rebrand("BIMCraft project"), "BIMCraft project");
         assert_eq!(crate::lang::t("BIMCraft project"), "BIMCraft project");
+    }
+}
+
+#[cfg(test)]
+mod ligada_num_teste {
+    use super::*;
+
+    #[test]
+    fn ligada_na_thread_do_teste_a_janela_fala_como_o_app() {
+        let ligada_aqui = ligar_neste_teste();
+        assert_eq!(shown(), "BIMObras");
+        assert_eq!(rebrand("BIMCraft project"), "BIMObras project");
+        assert_eq!(std::thread::spawn(shown).join().ok(), Some("BIMCraft"), "só nesta thread");
+        drop(ligada_aqui);
+        assert_eq!(shown(), "BIMCraft", "solta, desliga");
     }
 }

@@ -2512,7 +2512,7 @@ impl BimApp {
     pub(crate) fn window_title(&self, view: &str) -> String {
         let file = self.project_file_stem().map(|f| format!("{f} · ")).unwrap_or_default();
         let star = if self.dirty() { "*" } else { "" };
-        format!("{file}{}{star} · {view} · {}{}", self.session.model.name, self.cowork_title(), brand::SHOWN)
+        format!("{file}{}{star} · {view} · {}{}", self.session.model.name, self.cowork_title(), brand::shown())
     }
 
     /// What the window's own title bar says: the file, the project and the view, or the project and the view when the file's name
@@ -2582,7 +2582,7 @@ impl BimApp {
         self.watch_window(&ctx);
         let view = self.view_title(self.sheet);
         let title = match self.family_title() {
-            Some(family) => format!("{family} · {}", brand::SHOWN),
+            Some(family) => format!("{family} · {}", brand::shown()),
             None => self.window_title(&view),
         };
         if title != self.title {
@@ -2747,7 +2747,7 @@ impl BimApp {
             ui.painter().text(
                 bar.left_center() + vec2(14.0, 0.0),
                 Align2::LEFT_CENTER,
-                brand::SHOWN,
+                brand::shown(),
                 FontId::proportional(12.5),
                 pal().app_bar_muted,
             );

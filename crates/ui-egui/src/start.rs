@@ -301,7 +301,7 @@ impl BimApp {
             ui.add_space(14.0);
             ui.vertical(|ui| {
                 ui.add_space(4.0);
-                ui.label(RichText::new(crate::brand::SHOWN).font(FontId::proportional(34.0)).strong().color(pal().text));
+                ui.label(RichText::new(crate::brand::shown()).font(FontId::proportional(34.0)).strong().color(pal().text));
                 ui.label(RichText::new(t("Building information modelling, open and free.")).size(15.0).color(pal().muted));
             });
         });

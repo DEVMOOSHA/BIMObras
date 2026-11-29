@@ -129,3 +129,79 @@ fn liberada_a_conta_aparece_no_rodape_e_sair_trava_lembrando_a_ultima_conta() {
     h.get_by_label("Entrar com a conta do Obras");
     h.get_by_label("Última conta: ZZ Engenheira Municipal · zz.engenheira@teste");
 }
+
+#[test]
+fn liberada_a_conta_aparece_no_menu_arquivo_com_sair() {
+    let pasta = tempfile::tempdir().unwrap();
+    let mut h = app(BOX);
+    h.state_mut().conta = Some(liberada(pasta.path()));
+    h.run();
+    press(&mut h, "File");
+    h.get_by_label("Conta do Obras: ZZ Engenheira Municipal · zz.engenheira@teste");
+    press(&mut h, "Sair da conta do Obras");
+    assert!(ate(&mut h, |h| h.state().bloqueado()), "sair pelo menu trava o programa");
+    h.get_by_label("Entrar com a conta do Obras");
+}
+
+/// Quadros até `pronto`, ou `limite`.
+fn ate_por(h: &mut Harness<BimApp>, limite: Duration, pronto: impl Fn(&Harness<BimApp>) -> bool) -> bool {
+    let inicio = Instant::now();
+    while !pronto(h) && inicio.elapsed() < limite {
+        h.step();
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    h.run();
+    pronto(h)
+}
+
+/// De ponta a ponta, contra um Obras de verdade, para uma pessoa olhar: `BIMOBRAS_E2E=<pasta>` grava ali a tela de bloqueio, o
+/// "aguardando", a página inicial liberada com a conta e a tela depois de Sair. Precisa de `OBRAS_SERVIDOR` (o Obras local) e de
+/// `OBRAS_NAVEGADOR` (um programa que faz o papel do navegador e autoriza o BIMObras); a conta fica num cofre na memória, nunca no
+/// do sistema. Sem `BIMOBRAS_E2E` não faz nada.
+#[test]
+fn conta_de_ponta_a_ponta_com_um_obras_de_verdade() {
+    let Ok(capturas) = std::env::var("BIMOBRAS_E2E") else { return };
+    let capturas = std::path::PathBuf::from(capturas);
+    std::fs::create_dir_all(&capturas).unwrap();
+    let salvar = |h: &mut Harness<BimApp>, nome: &str| h.render().unwrap().save(capturas.join(nome)).unwrap();
+    let dados = tempfile::tempdir().unwrap();
+    let aj = Ajustes {
+        app: "bimobras",
+        nome: "BIMObras",
+        versao: env!("CARGO_PKG_VERSION"),
+        build: None,
+        servidor: obras_conta::servidor(),
+        porta: 53743,
+        pasta: dados.path().to_path_buf(),
+    };
+    // A janela como o app a mostra: a marca ligada e em português.
+    let _marca = crate::brand::ligar_neste_teste();
+    let mut h = bimcraft("");
+    h.state_mut().lang = crate::lang::Lang::Portuguese;
+    h.state_mut().conta =
+        Some(EmSegundoPlano::iniciar_com(Conta::abrir_com_cofre(aj, Box::new(CofreEmMemoria::default())), Box::new(|| {})));
+    h.state_mut().show_start_page();
+    assert!(ate(&mut h, livre));
+    assert!(h.state().bloqueado());
+    salvar(&mut h, "4-1-tela-de-bloqueio.png");
+
+    press(&mut h, "Entrar com a conta do Obras");
+    assert!(ate_por(&mut h, Duration::from_secs(5), |h| h.query_by_label("Aguardando o login no navegador…").is_some()));
+    h.get_by_label("Cancelar");
+    salvar(&mut h, "4-2-aguardando-o-navegador.png");
+
+    let liberou = ate_por(&mut h, Duration::from_secs(180), |h| !h.state().bloqueado() && livre(h));
+    let painel = h.state().conta.as_ref().map(|c| c.painel());
+    assert!(liberou, "o login não liberou: {painel:?}");
+    let quem = match painel.map(|p| p.situacao) {
+        Some(obras_conta::Situacao::Liberado { usuario: Some(u), .. }) => u.rotulo(),
+        outra => panic!("{outra:?}"),
+    };
+    h.get_by_label(&format!("Conta do Obras: {quem}"));
+    salvar(&mut h, "4-3-liberado-com-a-conta.png");
+
+    press(&mut h, "Sair");
+    assert!(ate(&mut h, |h| h.state().bloqueado() && livre(h)), "sair trava o programa");
+    h.get_by_label(&format!("Última conta: {quem}"));
+    salvar(&mut h, "4-4-depois-de-sair.png");
+}
