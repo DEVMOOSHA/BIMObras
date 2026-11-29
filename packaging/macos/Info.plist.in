@@ -44,7 +44,7 @@
   <key>NSRequiresAquaSystemAppearance</key>
   <false/>
   <key>NSHumanReadableCopyright</key>
-  <string>BIMObras, do Obras (obras.eng.br). Baseado no BIMCraft, © 2026 IPedrax e colaboradores. Apache-2.0.</string>
+  <string>BIMObras, do Obras (obras.eng.br). Baseado no BIMCraft, © 2026 IPedrax e BIMCraft contributors. Apache-2.0.</string>
 
   <!-- A project is BIMCraft's own type: a .bimc, and the .bimt and .bimb that hold the same JSON, and the
        .bimcraft of versions before the short names. A family is a .bimf. IFC is buildingSMART's, declared here in
