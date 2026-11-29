@@ -79,7 +79,9 @@ One line per module: what it owns. Read the module's file and, for the areas it 
 - `background_grid.rs`: the view/template grid editor and canvas layer.
 - BIMObras only (this fork): `brand.rs`, the name swapped in as words are shown (`lang::t`), the icon and the credit to BIMCraft;
   `conta.rs`, the Obras account ([obras-conta](../obras-conta/CLAUDE.md)): the lock screen while it doesn't release the program,
-  the account in the start page's footer and the File menu, a newer version published on Obras, agents refused while locked.
+  the account in the start page's footer and the File menu, a newer version published on Obras, agents refused while locked;
+  `obras.rs`, the Obras menu beside File: link the project to an obra, send it what the model measures (`bimcraft_core::obras`),
+  the model as IFC4 and the sheets as PDF, and open a model attached to the obra, all over the account's thread.
 - `underlay.rs`: a view's underlay on screen: made on its own worker after the view, kept on the card, snapped to; Properties' Underlay group, Underlay Settings, and its Move and Rotate ([views and graphics](../../docs/areas/views-and-graphics.md#underlays)).
 - `bench.rs`: `bimcraft --bench`, a scenario run on the real window with every frame timed ([the desktop](../../docs/areas/desktop.md#benchmarking-the-window)). `pacing.rs`: on Windows, presenting without the driver's vsync and pacing frames to the monitor's refresh ([the desktop](../../docs/areas/desktop.md), Frame pacing). `opening.rs`: a big project read on a thread of its own, with its progress and Cancel. `swap.rs`: the banner that says the machine has started to swap. `motion.rs`: a plan's lines as they stay sharp while the view zooms ([sharp zoom](../../docs/sharp-zoom-research.md)).
 - `finishes.rs`: a room's floor and ceiling in Properties, and what Delete asks of them. `minimap.rs`: the Navigator's minimap. `display.rs`: Graphic Display Options (GD), the 3D view's edges and ambient shadows. `viewrange.rs`: View Range, a plan's or a template's planes, each from a level, under its picture. `halftone.rs`: Halftone/Underlay's slider.

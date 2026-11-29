@@ -7036,6 +7036,7 @@ mod mep;
 mod minimap;
 mod notes;
 mod objectstyles;
+mod obras;
 mod origin;
 mod parameters;
 mod patterns;
