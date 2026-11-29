@@ -56,6 +56,13 @@ sys-locale = "0.3"
 semver = "1"
 ureq = { version = "3", default-features = false, features = ["rustls"] }
 ring = "0.17"
+# BIMObras: a conta do Obras (crates/obras-conta), que fala com a rede só no desktop. Além do ureq e do ring
+# acima: o PKCE em base64url, os endereços, o navegador do sistema e o cofre do sistema.
+obras-conta = { path = "crates/obras-conta" }
+base64 = "0.22"
+url = "2"
+webbrowser = "1"
+keyring = { version = "3", features = ["apple-native", "windows-native", "linux-native"] }
 # The Revit reader's: Revit's files are Compound Files (OLE), and a byte search that scans the partitions fast.
 cfb = "0.15"
 memchr = "2"
