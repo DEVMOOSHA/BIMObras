@@ -1,19 +1,21 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <!-- packaging/macos/package.sh substitutes @VERSION@ (in full, 0.5.0-rc.1 say), @SHORT_VERSION@
-     (the numbers, 0.5.0) and @BUILD_SHA@. -->
+     (the numbers, 0.5.0) and @BUILD_SHA@.
+     BIMObras: o nome e o id são os da marca (br.eng.obras.bim); as extensões e o tipo MIME continuam os do BIMCraft,
+     para abrir os mesmos arquivos. -->
 <plist version="1.0">
 <dict>
   <key>CFBundleDevelopmentRegion</key>
   <string>en</string>
   <key>CFBundleDisplayName</key>
-  <string>BIMCraft</string>
+  <string>BIMObras</string>
   <key>CFBundleName</key>
-  <string>BIMCraft</string>
+  <string>BIMObras</string>
   <key>CFBundleExecutable</key>
-  <string>BIMCraft</string>
+  <string>BIMObras</string>
   <key>CFBundleIdentifier</key>
-  <string>io.github.ipedrax.bimcraft</string>
+  <string>br.eng.obras.bim</string>
   <key>CFBundleInfoDictionaryVersion</key>
   <string>6.0</string>
   <key>CFBundlePackageType</key>
@@ -29,7 +31,7 @@
   <key>BIMCraftBuildCommit</key>
   <string>@BUILD_SHA@</string>
   <key>CFBundleIconFile</key>
-  <string>BIMCraft</string>
+  <string>BIMObras</string>
   <key>LSApplicationCategoryType</key>
   <string>public.app-category.graphics-design</string>
   <!-- As MACOSX_DEPLOYMENT_TARGET in package.sh: Big Sur, the first macOS on Apple silicon. -->
@@ -42,7 +44,7 @@
   <key>NSRequiresAquaSystemAppearance</key>
   <false/>
   <key>NSHumanReadableCopyright</key>
-  <string>Copyright © 2026 IPedrax and the BIMCraft contributors. Apache-2.0.</string>
+  <string>BIMObras, do Obras (obras.eng.br). Baseado no BIMCraft, © 2026 IPedrax e colaboradores. Apache-2.0.</string>
 
   <!-- A project is BIMCraft's own type: a .bimc, and the .bimt and .bimb that hold the same JSON, and the
        .bimcraft of versions before the short names. A family is a .bimf. IFC is buildingSMART's, declared here in
@@ -51,13 +53,13 @@
   <array>
     <dict>
       <key>UTTypeIdentifier</key>
-      <string>io.github.ipedrax.bimcraft.project</string>
+      <string>br.eng.obras.bim.project</string>
       <key>UTTypeDescription</key>
-      <string>BIMCraft project</string>
+      <string>Projeto do BIMObras</string>
       <key>UTTypeConformsTo</key>
       <array><string>public.json</string></array>
       <key>UTTypeIconFile</key>
-      <string>BIMCraft</string>
+      <string>BIMObras</string>
       <key>UTTypeTagSpecification</key>
       <dict>
         <key>public.filename-extension</key>
@@ -68,13 +70,13 @@
     </dict>
     <dict>
       <key>UTTypeIdentifier</key>
-      <string>io.github.ipedrax.bimcraft.family</string>
+      <string>br.eng.obras.bim.family</string>
       <key>UTTypeDescription</key>
-      <string>BIMCraft family</string>
+      <string>Família do BIMObras</string>
       <key>UTTypeConformsTo</key>
       <array><string>public.json</string></array>
       <key>UTTypeIconFile</key>
-      <string>BIMCraft</string>
+      <string>BIMObras</string>
       <key>UTTypeTagSpecification</key>
       <dict>
         <key>public.filename-extension</key>
@@ -88,7 +90,7 @@
   <array>
     <dict>
       <key>UTTypeIdentifier</key>
-      <string>io.github.ipedrax.bimcraft.ifc</string>
+      <string>br.eng.obras.bim.ifc</string>
       <key>UTTypeDescription</key>
       <string>IFC building model</string>
       <key>UTTypeConformsTo</key>
@@ -106,27 +108,27 @@
   <array>
     <dict>
       <key>CFBundleTypeName</key>
-      <string>BIMCraft project</string>
+      <string>Projeto do BIMObras</string>
       <key>CFBundleTypeRole</key>
       <string>Editor</string>
       <key>LSHandlerRank</key>
       <string>Owner</string>
       <key>LSItemContentTypes</key>
-      <array><string>io.github.ipedrax.bimcraft.project</string></array>
+      <array><string>br.eng.obras.bim.project</string></array>
       <key>CFBundleTypeIconFile</key>
-      <string>BIMCraft</string>
+      <string>BIMObras</string>
     </dict>
     <dict>
       <key>CFBundleTypeName</key>
-      <string>BIMCraft family</string>
+      <string>Família do BIMObras</string>
       <key>CFBundleTypeRole</key>
       <string>Editor</string>
       <key>LSHandlerRank</key>
       <string>Owner</string>
       <key>LSItemContentTypes</key>
-      <array><string>io.github.ipedrax.bimcraft.family</string></array>
+      <array><string>br.eng.obras.bim.family</string></array>
       <key>CFBundleTypeIconFile</key>
-      <string>BIMCraft</string>
+      <string>BIMObras</string>
     </dict>
     <!-- Offered under Open With, never taking .ifc from another app. -->
     <dict>
@@ -137,7 +139,7 @@
       <key>LSHandlerRank</key>
       <string>Alternate</string>
       <key>LSItemContentTypes</key>
-      <array><string>io.github.ipedrax.bimcraft.ifc</string></array>
+      <array><string>br.eng.obras.bim.ifc</string></array>
     </dict>
   </array>
 </dict>
