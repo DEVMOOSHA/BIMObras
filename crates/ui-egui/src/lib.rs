@@ -1289,6 +1289,8 @@ pub struct BimApp {
     styled: bool,
     /// The updater, which the desktop app attaches: a window starts without one, and so never phones home.
     pub updates: Option<bimcraft_update::Updater>,
+    /// BIMObras: a conta do Obras, que o app desktop dá (`conta.rs`): uma janela começa sem ela e nunca trava.
+    pub conta: Option<obras_conta::EmSegundoPlano>,
     /// The Assistant palette's: the user's provider, model and key, and the chat, which the desktop app gives a network (`assistant::State::attach`): a window starts without one.
     pub assistant: assistant::State,
     /// The 3D mouse's reader, which the desktop app attaches: a window starts without one, so a test never opens a device.
@@ -2216,6 +2218,7 @@ impl BimApp {
             title: String::new(),
             styled: false,
             updates: None,
+            conta: None,
             assistant: assistant::State::default(),
             space_mouse: None,
             revit: None,
@@ -2568,6 +2571,9 @@ impl BimApp {
         self.poll_export(&ctx);
         self.poll_plugins(&ctx);
         self.poll_autosave(&ctx);
+        if self.conta_bloqueia(ui) {
+            return; // BIMObras: sem a conta do Obras, só a tela de entrada (`conta.rs`)
+        }
         self.fly_frame(&ctx);
         self.keys(&ctx);
         self.family_keys(&ctx);
@@ -4622,7 +4628,7 @@ impl BimApp {
         fresh.docking = std::mem::take(&mut self.docking);
         (fresh.settings_path, fresh.settings_kept) = (self.settings_path.take(), self.settings_kept.take());
         fresh.window = std::mem::take(&mut self.window);
-        (fresh.updates, fresh.revit) = (self.updates.take(), self.revit.take());
+        (fresh.updates, fresh.revit, fresh.conta) = (self.updates.take(), self.revit.take(), self.conta.take());
         // The assistant's network and the user's choices are the window's, not the project's: its conversation ends with the project.
         fresh.assistant = std::mem::take(&mut self.assistant);
         fresh.assistant.project_replaced();
@@ -8069,5 +8075,7 @@ impl eframe::App for BimApp {
     }
 }
 
-// BIMObras: a marca (`brand.rs`). Declarada no fim, para não mudar as linhas que os catálogos de tradução citam.
+// BIMObras: a marca (`brand.rs`) e a conta do Obras (`conta.rs`). Declaradas no fim, para não mudar as linhas que os catálogos de
+// tradução citam.
 pub mod brand;
+mod conta;

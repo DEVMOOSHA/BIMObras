@@ -464,7 +464,7 @@ impl BimApp {
             if ui.link(crate::brand::SITE).on_hover_text(crate::brand::SITE_URL).clicked() {
                 *click = Some(Click::Page(crate::brand::SITE_URL.into()));
             }
-            crate::brand::credit(ui); // BIMObras: o link do Obras e o crédito ao original, no lugar do "Source code on GitHub"
+            self.conta_e_credito(ui); // BIMObras: a conta do Obras e o crédito ao original, no lugar do "Source code on GitHub"
             ui.label(RichText::new(tf("Version {}", &[env!("CARGO_PKG_VERSION")])).color(pal().muted));
             if !self.status.text.is_empty() {
                 ui.label(RichText::new("·").color(pal().muted));
@@ -478,7 +478,9 @@ impl BimApp {
     /// Whether an update is out, right to left.
     fn update_status(&self, ui: &mut Ui, click: &mut Option<Click>) {
         let Some(u) = self.updates.as_ref() else {
-            ui.label(RichText::new(t("This copy doesn't look for updates.")).color(pal().muted));
+            if !self.versao_nova_do_obras(ui) {
+                ui.label(RichText::new(t("This copy doesn't look for updates.")).color(pal().muted));
+            }
             return;
         };
         let current = u.current().to_string();

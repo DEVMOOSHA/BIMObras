@@ -723,7 +723,7 @@ impl BimApp {
     fn updates_page(&mut self, ui: &mut Ui) {
         if self.updates.is_some() {
             self.update_menu(ui);
-        } else {
+        } else if !ui.horizontal(|ui| self.versao_nova_do_obras(ui)).inner {
             ui.label(RichText::new(t("This copy doesn't look for updates.")).color(pal().muted));
         }
     }

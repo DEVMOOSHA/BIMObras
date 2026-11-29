@@ -74,6 +74,9 @@ jobs:
       # A chave com que o assistente embaralha a chave de API salva (crates/assistant/src/seal.rs). Opcional: sem o segredo
       # (o caso de hoje) o valor fica vazio e o build usa a chave pública de desenvolvimento, como qualquer build do código.
       BIMCRAFT_KEY_SECRET: ${{ secrets.BIMCRAFT_KEY_SECRET }}
+      # O número deste build, gravado no programa (obras_conta::build_da_compilacao): é o que o Obras compara para avisar de uma
+      # versão mais nova (a ferramenta aplicativo_versao).
+      OBRAS_BUILD: ${{ github.run_number }}
     steps:
       - uses: actions/checkout@v4
 

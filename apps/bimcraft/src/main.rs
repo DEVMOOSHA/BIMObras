@@ -309,6 +309,23 @@ fn main() -> ExitCode {
         // BIMObras. Com `updates` vazio a janela não procura nada e esconde o que for de atualização; as versões novas
         // saem em https://obras.eng.br.
         app.updates = None;
+        // BIMObras: o programa só funciona com a conta do Obras. Ela é conferida numa thread própria (`obras-conta`), e a janela
+        // fica na tela de entrada até a conta liberar. O id e o nome do programa no Obras, e a pasta das configurações para o
+        // `conta-obras.json` (o segredo vai para o cofre do sistema).
+        let pasta = bimcraft_core::favorites::default_path()
+            .and_then(|p| p.parent().map(Path::to_path_buf))
+            .unwrap_or_else(|| std::env::temp_dir().join(bimcraft_core::brand::FOLDER));
+        let ajustes = obras_conta::Ajustes {
+            app: "bimobras",
+            nome: bimcraft_ui_egui::brand::NAME,
+            versao: env!("CARGO_PKG_VERSION"),
+            build: obras_conta::build_da_compilacao(option_env!("OBRAS_BUILD")),
+            servidor: obras_conta::servidor(),
+            porta: 53743,
+            pasta,
+        };
+        let ctx = cc.egui_ctx.clone();
+        app.conta = Some(obras_conta::EmSegundoPlano::iniciar(ajustes, Box::new(move || ctx.request_repaint())));
         // The assistant reaches the network only when the user gives it a key and sends a message (`bimcraft-assistant`).
         app.assistant.attach(std::sync::Arc::new(bimcraft_assistant::net::Ureq::new()));
         // The 3D mouse is read on a thread of its own too, which wakes the window as its cap moves.

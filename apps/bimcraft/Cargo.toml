@@ -30,6 +30,8 @@ bimcraft-ui-egui = { workspace = true }
 bimcraft-update = { workspace = true }
 bimcraft-assistant = { workspace = true }
 bimcraft-pyaddins = { workspace = true }
+# BIMObras: o programa só funciona com a conta do Obras (crates/obras-conta).
+obras-conta = { workspace = true }
 eframe = { workspace = true }
 # wgpu's and eframe's warnings, into bimcraft.log (`wgpu_log.rs`): the crate they already write through.
 log = { workspace = true }
