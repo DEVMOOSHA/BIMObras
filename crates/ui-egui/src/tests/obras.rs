@@ -67,8 +67,9 @@ fn a_previa_dos_quantitativos_mostra_o_que_o_modelo_mede() {
     assert!(h.query_all_by_label_contains("Porta ").next().is_some());
     let Some(Janela::Quantitativos { linhas, .. }) = &h.state().obras.janela else { panic!("a prévia") };
     assert!(!linhas.is_empty());
-    // Sem servidor, o envio volta com o erro do Obras, dito no diálogo.
-    press(&mut h, "Enviar para a obra");
+    // Sem servidor, o envio volta com o erro do Obras, dito no diálogo. No Windows a recusa da conexão leva uns segundos, com o
+    // diálogo girando: uns quadros, não `run`.
+    aperta(&mut h, "Enviar para a obra");
     assert!(ate(&mut h, |h| h.query_by_label_contains("O Obras não recebeu").is_some()));
     h.get_by_label_contains("Sem conexão com o Obras");
     press(&mut h, "Fechar");
@@ -82,7 +83,7 @@ fn vincular_sem_servidor_diz_por_que_nao_listou() {
     h.state_mut().conta = Some(liberada(pasta.path()));
     h.run();
     press(&mut h, "Obras");
-    press(&mut h, "Vincular a uma obra…");
+    aperta(&mut h, "Vincular a uma obra…");
     h.get_by_label("Buscar obras");
     assert!(ate(&mut h, |h| h.query_by_label_contains("Sem conexão com o Obras").is_some()));
     press(&mut h, "Cancelar");
