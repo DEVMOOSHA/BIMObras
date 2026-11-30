@@ -1,4 +1,5 @@
-# BIMObras: as pastas e as chaves de registro são as da marca (Program Files\BIMObras, Software\BIMObras, App Paths\bimobras.exe).
+# BIMObras: as pastas e as chaves de registro são as da marca (Program Files\BIMObras, Software\BIMObras, App Paths\bimobras.exe),
+# e o programa da janela é instalado como BIMObras.exe.
 # Checks the MSI's setup wizard leads Welcome > Folder > Shortcuts > Ready (read from the MSI's tables: a script can't click
 # through it), then installs it into a folder of the user's choosing, as the folder page does, upgrades it with a second
 # build of the same source, as an update does, and checks the folder is kept; then removes it. Needs an administrator
@@ -54,23 +55,23 @@ Expect (@(Rows 'SELECT `Property`, `Value` FROM `Property`' 2) -contains 'WIXUI_
 
 try {
   Run-Msiexec "/i `"$msiPath`" INSTALLFOLDER=`"$dir`""
-  Expect (Test-Path "$dir\bimcraft.exe") 'bimcraft.exe in the folder that was chosen'
+  Expect (Test-Path "$dir\BIMObras.exe") 'BIMObras.exe in the folder that was chosen'
   Expect (Test-Path "$dir\bimcraft-cli.exe") 'bimcraft-cli.exe in the folder that was chosen'
-  # The notice and the fonts' licence (the OFL asks for it with every copy of the fonts bimcraft.exe holds).
+  # The notice and the fonts' licence (the OFL asks for it with every copy of the fonts BIMObras.exe holds).
   foreach ($file in 'LICENSE-MIT', 'LICENSE-APACHE', 'NOTICE', 'fonts\ibm-plex-sans\OFL.txt', 'fonts\ibm-plex-mono\OFL.txt') {
     Expect (Test-Path "$dir\$file") "$file in the folder that was chosen"
   }
   Expect (-not (Test-Path $programFiles)) 'nothing in Program Files'
   $appPath = (Get-Item 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\bimobras.exe').GetValue('')
-  Expect ($appPath -eq "$dir\bimcraft.exe") "App Paths names the chosen folder, not '$appPath'"
+  Expect ($appPath -eq "$dir\BIMObras.exe") "App Paths names the chosen folder, not '$appPath'"
 
   # No folder given this time: the upgrade has to find where BIMObras is.
   Run-Msiexec "/i `"$upgradePath`""
-  Expect (Test-Path "$dir\bimcraft.exe") 'the upgrade kept the chosen folder'
+  Expect (Test-Path "$dir\BIMObras.exe") 'the upgrade kept the chosen folder'
   Expect (-not (Test-Path $programFiles)) 'the upgrade did not move BIMObras to Program Files'
 
   Run-Msiexec "/x `"$upgradePath`""
-  Expect (-not (Test-Path "$dir\bimcraft.exe")) 'the uninstall removed the program'
+  Expect (-not (Test-Path "$dir\BIMObras.exe")) 'the uninstall removed the program'
   Expect (-not (Test-Path 'HKLM:\SOFTWARE\BIMObras')) 'the uninstall removed the remembered folder'
   Write-Host "ok: installed to '$dir', kept it through an upgrade, removed it"
 } catch {
