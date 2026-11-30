@@ -2364,6 +2364,7 @@ impl BimApp {
         }
         // The others in a Co-Work session: what they selected, and where they look from.
         crate::cowork::paint_3d(&p, &self.cowork, &mut self.cowork_seen, &model, scene, &|q: P3| on_screen(&cam, rect, ppp, q));
+        crate::agentes::pintar_3d(&p, &self.agentes, self.projetos.frente(), scene, &|q: P3| on_screen(&cam, rect, ppp, q)); // BIMObras
         // The held handle's element as it would stand, and its height beside the arrow; then the handles, where they are now.
         if let (Some((id, h, ..)), Some((to, z))) = (o.handle, held_to) {
             for ring in handles::preview(&model, id, h, to, z) {

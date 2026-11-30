@@ -410,6 +410,9 @@ impl BimApp {
     pub(crate) fn agents_state(&self) -> String {
         let Some(control) = &self.control else { return t("Agents: off").to_string() };
         let (n, port) = (control.agents(), control.entry.port.to_string());
+        if let Some(ligados) = crate::agentes::ligados_na_barra(n, self.agents.edit) {
+            return ligados; // BIMObras: "2 agentes ligados", e um clique abre o painel Agentes
+        }
         match (n, self.agents.edit) {
             (0, true) => tf("Agents: port {}", &[&port]),
             (0, false) => tf("Agents: port {}, read-only", &[&port]),
@@ -432,7 +435,12 @@ impl BimApp {
         );
         let button = egui::Button::new(RichText::new(&state).size(12.0).color(ink)).frame(false).min_size(vec2(0.0, 25.0));
         if ui.add(button).on_hover_text(t(tip)).clicked() {
-            self.settings_page = Some(crate::settings::Page::Agents);
+            if self.control.as_ref().is_some_and(|c| c.agents() > 0) && crate::brand::ligada() {
+                self.show_palette(crate::dock::Palette::Agentes, true); // BIMObras
+                self.docking.activate(crate::dock::Palette::Agentes);
+            } else {
+                self.settings_page = Some(crate::settings::Page::Agents);
+            }
         }
     }
 

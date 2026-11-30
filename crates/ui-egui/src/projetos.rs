@@ -417,13 +417,27 @@ impl BimApp {
                 if let Some(obra) = &obra {
                     rotulo.push_str(&format!("  ·  {obra}"));
                 }
-                let r = crate::tab_button_with(ui, &rotulo, p.frente, false, Sense::click(), (0.0, 18.0));
+                let marcas = self.agentes.marcas_do_projeto(p.numero);
+                let lead = if marcas.is_empty() { 0.0 } else { 6.0 + 10.0 * marcas.len() as f32 };
+                let r = crate::tab_button_with(ui, &rotulo, p.frente, false, Sense::click(), (lead, 18.0));
+                for (k, (cor, trabalhando)) in marcas.iter().enumerate() {
+                    let c = pos2(r.rect.left() + 10.0 + 10.0 * k as f32, r.rect.center().y);
+                    if *trabalhando {
+                        ui.painter().circle_filled(c, 4.0, *cor);
+                        ui.painter().circle_stroke(c, 6.0, Stroke::new(1.0, cor.gamma_multiply(0.6)));
+                    } else {
+                        ui.painter().circle_stroke(c, 3.5, Stroke::new(1.5, *cor));
+                    }
+                }
                 let mut dica = match &p.arquivo {
                     Some(path) => path.display().to_string(),
                     None => "Ainda não salvo".to_string(),
                 };
                 if let Some(v) = &p.obra {
                     dica.push_str(&format!("\n{}", v.rotulo()));
+                }
+                for nome in self.agentes.nomes_no_projeto(p.numero) {
+                    dica.push_str(&format!("\nAgente: {nome}"));
                 }
                 let r = r.on_hover_text(dica);
                 let x = Rect::from_center_size(pos2(r.rect.right() - 16.0, r.rect.center().y), vec2(16.0, 16.0));

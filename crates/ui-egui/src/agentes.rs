@@ -688,6 +688,199 @@ fn nome_de(caminho: &str) -> String {
     std::path::Path::new(caminho).file_name().map_or_else(|| caminho.to_string(), |n| n.to_string_lossy().into_owned())
 }
 
+// ---- O painel Agentes e o destaque no modelo: o que o usuário vê -------------------------------------------------------
+
+/// O que a barra diz dos agentes ligados, no BIMObras: "1 agente ligado", "2 agentes ligados", com ", só leitura" quando eles só
+/// leem. Nenhum quando não há agente ligado (a barra diz a porta, como sempre) ou fora da marca.
+pub(crate) fn ligados_na_barra(n: usize, edit: bool) -> Option<String> {
+    if n == 0 || !crate::brand::ligada() {
+        return None;
+    }
+    let mut s = if n == 1 { "1 agente ligado".to_string() } else { format!("{n} agentes ligados") };
+    if !edit {
+        s.push_str(", só leitura");
+    }
+    Some(s)
+}
+
+impl BimApp {
+    /// A paleta Agentes: Pausar todos, e uma seção por sessão, com o nome, o projeto e o estado, os botões Pausar, Seguir e
+    /// Desligar, e o histórico (o mais novo em cima); um clique numa ação seleciona e enquadra o que ela fez.
+    pub(crate) fn painel_agentes(&mut self, ui: &mut Ui) {
+        let (mut enquadrar, mut desligar, mut alternar_pausa, mut alternar_seguir) = (None, None, None, None);
+        egui::ScrollArea::vertical().id_salt("agentes").auto_shrink([false, false]).show(ui, |ui| {
+            egui::Frame::new().inner_margin(8.0).show(ui, |ui| {
+                let porta = self.control.as_ref().map(|c| c.entry.port);
+                ui.horizontal(|ui| {
+                    let n = self.agentes.ligados();
+                    let texto = match (porta, n) {
+                        (None, _) => "A porta dos agentes está fechada".to_string(),
+                        (Some(_), 1) => "1 agente ligado".to_string(),
+                        (Some(_), n) => format!("{n} agentes ligados"),
+                    };
+                    ui.label(RichText::new(texto).strong());
+                    let pausa = if self.agentes.pausa_geral { "Continuar todos" } else { "Pausar todos" };
+                    if ui.small_button(pausa).clicked() {
+                        self.agentes.pausa_geral = !self.agentes.pausa_geral;
+                    }
+                });
+                match porta {
+                    Some(p) => ui.label(RichText::new(format!("Porta {p}: bimcraft-cli mcp --connect")).small().color(pal().muted)),
+                    None => ui.label(RichText::new("Ligue em Arquivo > Configurações > Agentes.").small().color(pal().muted)),
+                };
+                if self.agentes.sessoes.is_empty() {
+                    ui.add_space(8.0);
+                    ui.label(RichText::new("Nenhum agente ligou ainda.").color(pal().muted));
+                }
+                let projetos = self.projetos_abertos();
+                let ids: Vec<u64> = self.agentes.sessoes().map(|(id, _)| *id).collect();
+                for id in ids {
+                    let estado = self.agentes.estado(id);
+                    let Some(s) = self.agentes.sessoes.get(&id) else { continue };
+                    ui.add_space(10.0);
+                    ui.separator();
+                    ui.horizontal(|ui| {
+                        let (r, _) = ui.allocate_exact_size(vec2(12.0, 12.0), egui::Sense::hover());
+                        ui.painter().circle_filled(r.center(), 5.0, s.cor());
+                        ui.label(RichText::new(s.rotulo()).strong());
+                        let cor = match estado {
+                            Estado::Erro => pal().error,
+                            Estado::Trabalhando | Estado::NaFila => s.cor(),
+                            _ => pal().muted,
+                        };
+                        ui.label(RichText::new(estado.texto()).color(cor));
+                    });
+                    let projeto = match s.projeto {
+                        Some(n) => match projetos.iter().find(|p| p.numero == n) {
+                            Some(p) => format!("Projeto {n} · {}", p.nome),
+                            None => format!("Projeto {n} (fechado)"),
+                        },
+                        None => "Ainda sem projeto (vai usar o da frente)".into(),
+                    };
+                    ui.label(RichText::new(projeto).color(pal().muted));
+                    ui.horizontal(|ui| {
+                        let pausa = if s.pausado { "Continuar" } else { "Pausar" };
+                        if ui.small_button(pausa).clicked() {
+                            alternar_pausa = Some(id);
+                        }
+                        let seguir = if s.seguir { "Parar de seguir" } else { "Seguir" };
+                        if ui.small_button(seguir).on_hover_text("A vista acompanha o que este agente faz").clicked() {
+                            alternar_seguir = Some(id);
+                        }
+                        if ui.add_enabled(s.ligado, egui::Button::new("Desligar este agente").small()).clicked() {
+                            desligar = Some(id);
+                        }
+                    });
+                    for a in s.historico.iter().rev().take(60) {
+                        let cor = if a.erro { pal().error } else { pal().text };
+                        let texto = format!("{}  {}  {}", a.hora, a.comando, a.resumo);
+                        let r = ui.add(egui::Label::new(RichText::new(texto).size(12.0).color(cor)).sense(egui::Sense::click()).wrap());
+                        if !a.ids.is_empty()
+                            && let Some(n) = a.projeto
+                            && r.on_hover_text("Selecionar e enquadrar o que esta ação fez").clicked()
+                        {
+                            enquadrar = Some((n, a.ids.clone()));
+                        }
+                    }
+                }
+            });
+        });
+        if let Some(id) = alternar_pausa
+            && let Some(s) = self.agentes.sessoes.get_mut(&id)
+        {
+            s.pausado = !s.pausado;
+        }
+        if let Some(id) = alternar_seguir
+            && let Some(s) = self.agentes.sessoes.get_mut(&id)
+        {
+            s.seguir = !s.seguir;
+        }
+        if let Some(id) = desligar {
+            self.desligar_agente(id);
+        }
+        if let Some((n, ids)) = enquadrar {
+            self.enquadrar(n, &ids);
+        }
+    }
+
+    /// Desligar este agente: a conexão cai, e o que ele pediu e ainda esperava volta dizendo que foi desligado.
+    pub(crate) fn desligar_agente(&mut self, cliente: u64) {
+        if let Some(c) = &self.control {
+            c.desligar(cliente);
+        }
+        let s = self.agentes.sessao(cliente);
+        (s.desligado, s.ligado) = (true, false);
+        anotar(s, "—", "desligado pelo usuário".into(), false, None, Vec::new());
+        for (a, _) in self.agentes.fila.iter().filter(|(a, _)| a.cliente == cliente) {
+            let _ = a.reply.send(bridge::reply(Err(DESLIGADO.to_string())));
+        }
+        self.agentes.fila.retain(|(a, _)| a.cliente != cliente);
+    }
+}
+
+/// Na planta (ou corte, ou prancha) do projeto `numero`: o que os agentes acabaram de fazer, contornado na cor de cada um,
+/// com o nome dele numa etiqueta, apagando aos poucos.
+pub(crate) fn pintar_planta(p: &Painter, agentes: &Agentes, numero: u32, drawing: &Drawing, at: crate::canvas::Place) {
+    for (cor, nome, ids, falta) in agentes.acesos(numero, p.ctx().input(|i| i.time)) {
+        let cor = cor.gamma_multiply(0.35 + 0.65 * falta);
+        let quais: HashSet<Id> = ids.iter().copied().collect();
+        let mut canto: Option<Pos2> = None;
+        for (i, prim) in drawing.paint_prims() {
+            if !drawing.owners.get(i).copied().flatten().is_some_and(|id| quais.contains(&id)) {
+                continue;
+            }
+            let pts: Vec<Pos2> = match prim {
+                Prim::Line { pts, .. } => pts.iter().map(|q| at.pos(*q)).collect(),
+                Prim::Fill { rings, .. } => rings.iter().flatten().map(|q| at.pos(*q)).collect(),
+                Prim::Image { .. } | Prim::Text { .. } => continue,
+            };
+            match prim {
+                Prim::Line { .. } => p.add(Shape::line(pts.clone(), Stroke::new(3.0, cor))),
+                _ => p.add(Shape::closed_line(pts.clone(), Stroke::new(2.0, cor))),
+            };
+            for q in pts {
+                canto = Some(canto.map_or(q, |c| Pos2::new(c.x.max(q.x), c.y.min(q.y))));
+            }
+        }
+        if let Some(c) = canto.filter(|c| c.is_finite()) {
+            etiqueta(p, c + vec2(6.0, -22.0), cor, &nome);
+        }
+    }
+}
+
+/// No 3D do projeto `numero`: o que os agentes acabaram de fazer, numa caixa na cor de cada um, com o nome dele.
+pub(crate) fn pintar_3d(p: &Painter, agentes: &Agentes, numero: u32, scene: &Scene, tela: &dyn Fn(P3) -> Pos2) {
+    for (cor, nome, ids, falta) in agentes.acesos(numero, p.ctx().input(|i| i.time)) {
+        let cor = cor.gamma_multiply(0.35 + 0.65 * falta);
+        let quais: HashSet<Id> = ids.iter().copied().collect();
+        let caixas = scene.boxes(&quais);
+        let mut canto: Option<Pos2> = None;
+        for b in caixas.values() {
+            for [a, z] in bimcraft_core::view3d::box_edges(*b) {
+                let (a, z) = (tela(a), tela(z));
+                if a.is_finite() && z.is_finite() {
+                    p.line_segment([a, z], Stroke::new(2.0, cor));
+                    for q in [a, z] {
+                        canto = Some(canto.map_or(q, |c| Pos2::new(c.x.max(q.x), c.y.min(q.y))));
+                    }
+                }
+            }
+        }
+        if let Some(c) = canto {
+            etiqueta(p, c + vec2(6.0, -22.0), cor, &nome);
+        }
+    }
+}
+
+fn etiqueta(p: &Painter, at: Pos2, c: Color32, nome: &str) {
+    let galley = p.layout_no_wrap(nome.to_string(), FontId::proportional(11.0), Color32::WHITE);
+    let r = Rect::from_min_size(at, galley.size() + vec2(8.0, 4.0));
+    p.rect_filled(r, 3.0, c);
+    p.galley(r.min + vec2(4.0, 2.0), galley, Color32::WHITE);
+}
+
+// ---- fim do painel e do destaque ----
+
 #[cfg(test)]
 mod tests {
     use super::*;
