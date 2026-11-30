@@ -29,7 +29,7 @@ SVG="${1:-$ROOT/assets/app-icon/bimcraft.svg}"
 OUT="${2:-$ROOT/assets/app-icon}"
 CHROME="${CHROME:-/Applications/Google Chrome.app/Contents/MacOS/Google Chrome}"
 # O nome que os ícones do Linux levam (o do .desktop do original, que o Linux ainda usa).
-ID="io.github.ipedrax.bimcraft"
+ID="br.eng.obras.bim"
 
 [ -f "$SVG" ] || { echo "erro: não achei o SVG $SVG" >&2; exit 1; }
 [ -x "$CHROME" ] || { echo "erro: não achei o Chrome em $CHROME (defina CHROME)" >&2; exit 1; }

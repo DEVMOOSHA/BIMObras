@@ -2,8 +2,10 @@
 <!--
   BIMObras: este é o instalador do BIMCraft com a marca do Obras. Nome "BIMObras", fabricante "Obras (obras.eng.br)",
   UpgradeCode próprio (não atualiza nem remove um BIMCraft instalado), pasta Program Files\BIMObras, chaves de registro
-  Software\BIMObras e ProgIds BIMObras.*, links para https://obras.eng.br. Os programas continuam bimcraft.exe e
-  bimcraft-cli.exe, e os arquivos (.bimc, .bimf, …) os mesmos do original. Sem assinatura.
+  Software\BIMObras e ProgIds BIMObras.*, links para https://obras.eng.br. O programa da janela é instalado como BIMObras.exe
+  (o cargo o compila como bimcraft.exe); o da linha de comando continua bimcraft-cli.exe, para onde o .mcp.json aponta. Os
+  arquivos (.bimc, .bimf, …) são os mesmos do original. A assinatura, quando há certificado, é feita no workflow
+  (docs/obras/assinatura.md).
 
   BIMCraft's Windows installer, for the WiX Toolset 5 (the wix .NET tool, 5.0.2) and its UI extension,
   which draws the setup wizard: wix extension add -g WixToolset.UI.wixext/5.0.2
@@ -76,7 +78,7 @@
 
     <Feature Id="Main" Title="BIMObras" Level="1">
       <Component Id="App" Directory="INSTALLFOLDER">
-        <File Id="BimcraftExe" Source="$(var.BinDir)\bimcraft.exe" KeyPath="yes">
+        <File Id="BimcraftExe" Source="$(var.BinDir)\bimcraft.exe" Name="BIMObras.exe" KeyPath="yes">
           <Shortcut Id="StartMenuShortcut" Directory="ProgramMenuFolder" Name="BIMObras" Description="Modelagem BIM do Obras" WorkingDirectory="INSTALLFOLDER" Icon="BIMObrasIcon.ico" Advertise="yes" />
         </File>
         <!-- A project is a .bimc. A .bimt (a template) and a .bimb (a backup) open the same way,
@@ -104,8 +106,8 @@
         <!-- Run as `bimobras` (Win+R), and listed under "Open with" for .ifc files as BIMObras. BIMObras: the keys are the
              brand's, so they don't take over or remove those of a BIMCraft installed beside it. -->
         <RegistryValue Root="HKLM" Key="Software\Microsoft\Windows\CurrentVersion\App Paths\bimobras.exe" Value="[#BimcraftExe]" Type="string" />
-        <RegistryValue Root="HKLM" Key="Software\Classes\Applications\bimcraft.exe" Name="FriendlyAppName" Value="BIMObras" Type="string" />
-        <RegistryValue Root="HKLM" Key="Software\Classes\Applications\bimcraft.exe\shell\open\command" Value="&quot;[#BimcraftExe]&quot; &quot;%1&quot;" Type="string" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\Applications\BIMObras.exe" Name="FriendlyAppName" Value="BIMObras" Type="string" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\Applications\BIMObras.exe\shell\open\command" Value="&quot;[#BimcraftExe]&quot; &quot;%1&quot;" Type="string" />
         <RegistryValue Root="HKLM" Key="Software\Classes\.ifc\OpenWithProgids" Name="BIMObras.Ifc" Value="" Type="string" />
         <RegistryValue Root="HKLM" Key="Software\Classes\BIMObras.Ifc\shell\open\command" Value="&quot;[#BimcraftExe]&quot; &quot;%1&quot;" Type="string" />
         <RegistryValue Root="HKLM" Key="Software\BIMObras" Name="InstallFolder" Value="[INSTALLFOLDER]" Type="string" />
@@ -131,7 +133,7 @@
       <!-- A shortcut that isn't advertised needs a registry key path, and in a profile folder (the
            desktop, which per-machine is the Public one) that key must be under HKCU (ICE38, ICE43, ICE57). -->
       <Component Id="DesktopShortcut" Directory="DesktopFolder" Condition="DESKTOPSHORTCUT = &quot;1&quot;">
-        <Shortcut Id="DesktopShortcut" Name="BIMObras" Description="Modelagem BIM do Obras" Target="[INSTALLFOLDER]bimcraft.exe" WorkingDirectory="INSTALLFOLDER" Icon="BIMObrasIcon.ico" />
+        <Shortcut Id="DesktopShortcut" Name="BIMObras" Description="Modelagem BIM do Obras" Target="[INSTALLFOLDER]BIMObras.exe" WorkingDirectory="INSTALLFOLDER" Icon="BIMObrasIcon.ico" />
         <RegistryValue Root="HKCU" Key="Software\BIMObras" Name="DesktopShortcut" Value="1" Type="string" KeyPath="yes" />
       </Component>
     </Feature>

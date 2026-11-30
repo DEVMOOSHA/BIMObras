@@ -469,7 +469,7 @@ impl BimApp {
             if !self.status.text.is_empty() {
                 ui.label(RichText::new("·").color(pal().muted));
                 let ink = if self.status.error { pal().error } else { pal().muted };
-                ui.label(RichText::new(&self.status.text).color(ink));
+                ui.label(RichText::new(crate::brand::rebrand_owned(&self.status.text)).color(ink));
             }
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| self.update_status(ui, click));
         });

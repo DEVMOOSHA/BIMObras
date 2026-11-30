@@ -227,3 +227,62 @@ fn obra_de_ponta_a_ponta_com_um_obras_de_verdade() {
     println!("o IFC da obra abriu com {} paredes (o exemplo tinha {paredes})", walls(&h).len());
     salvar(&mut h, "5-6-modelo-do-obras-aberto.png");
 }
+
+/// O aço por bitola de ponta a ponta, contra um Obras de verdade: `BIMOBRAS_E2E_ACO=<pasta>` (com `OBRAS_SERVIDOR` e
+/// `OBRAS_NAVEGADOR`, como os outros) entra com a conta, liga à obra 290 (0064, ZZ TESTE) um modelo com uma viga armada (CA-50
+/// ø16 e ø12,5, estribos CA-60 ø5), grava a prévia em `6-1-aco-por-bitola.png` e envia. Só grava na obra 290. Sem
+/// `BIMOBRAS_E2E_ACO` não faz nada.
+#[test]
+fn aco_por_bitola_de_ponta_a_ponta_com_um_obras_de_verdade() {
+    use obras_conta::{Ajustes, CofreEmMemoria, Conta, EmSegundoPlano};
+    use std::time::Duration;
+    let Ok(capturas) = std::env::var("BIMOBRAS_E2E_ACO") else { return };
+    let capturas = std::path::PathBuf::from(capturas);
+    std::fs::create_dir_all(&capturas).unwrap();
+    let dados = tempfile::tempdir().unwrap();
+    let aj = Ajustes {
+        app: "bimobras",
+        nome: "BIMObras",
+        versao: env!("CARGO_PKG_VERSION"),
+        build: None,
+        servidor: obras_conta::servidor(),
+        porta: 53743,
+        pasta: dados.path().to_path_buf(),
+    };
+    let _marca = crate::brand::ligar_neste_teste();
+    let modelo = format!(
+        "{BOX}\n@viga = beam {{\"points\": [[0, 0], [6000, 0]]}}\nreinforce {{\"host\": \"@viga.ids.0\", \"cover\": 25, \"grade\": \"CA-50\", \
+         \"grade_stirrup\": \"CA-60\", \"bottom\": {{\"count\": 3, \"diameter\": 16}}, \"top\": {{\"count\": 2, \"diameter\": 12.5}}, \
+         \"stirrup\": {{\"diameter\": 5, \"spacing\": 150}}}}"
+    );
+    let mut h = bimcraft(&modelo);
+    h.set_size(vec2(1440.0, 900.0));
+    h.state_mut().session.execute("project_info", &json!({"name": "Viga armada"})).unwrap();
+    h.state_mut().lang = crate::lang::Lang::Portuguese;
+    h.state_mut().conta =
+        Some(EmSegundoPlano::iniciar_com(Conta::abrir_com_cofre(aj, Box::new(CofreEmMemoria::default())), Box::new(|| {})));
+    let livre = |h: &Harness<BimApp>| h.state().conta.as_ref().is_some_and(|c| !c.painel().ocupado);
+    assert!(ate_por(&mut h, Duration::from_secs(10), livre));
+    aperta(&mut h, "Entrar com a conta do Obras");
+    assert!(ate_por(&mut h, Duration::from_secs(180), |h| !h.state().bloqueado() && livre(h)), "o login não liberou");
+
+    h.state_mut().vincular(&Obra { id: 290, numero: "0064".into(), descricao: "ZZ TESTE — aço por bitola".into(), ..zz() }).unwrap();
+    assert_eq!(h.state().obra().map(|v| v.id), Some(290), "só a obra 290 recebe o teste");
+    aperta(&mut h, "Obras");
+    aperta(&mut h, "Enviar quantitativos para a obra…");
+    let Some(Janela::Quantitativos { linhas, .. }) = &h.state().obras.janela else { panic!("a prévia") };
+    let aco: Vec<String> =
+        linhas.iter().filter(|l| l.servico.starts_with("Armadura")).map(|l| format!("{} {} kg", l.servico, l.quantidade)).collect();
+    println!("aço na prévia: {aco:?}");
+    assert_eq!(aco.len(), 3, "{aco:?}");
+    h.render().unwrap().save(capturas.join("6-1-aco-por-bitola.png")).unwrap();
+    aperta(&mut h, "Enviar para a obra");
+    let enviado = |h: &Harness<BimApp>| matches!(&h.state().obras.janela, Some(Janela::Quantitativos { resultado: Some(_), .. }));
+    assert!(ate_por(&mut h, Duration::from_secs(120), enviado));
+    match &h.state().obras.janela {
+        Some(Janela::Quantitativos { resultado: Some(Ok(v)), .. }) => println!("documento {} na obra 290", v["documentoId"]),
+        Some(Janela::Quantitativos { resultado: Some(Err(e)), .. }) => panic!("o Obras recusou: {e}"),
+        _ => panic!("sem resultado"),
+    }
+    h.render().unwrap().save(capturas.join("6-2-aco-enviado.png")).unwrap();
+}

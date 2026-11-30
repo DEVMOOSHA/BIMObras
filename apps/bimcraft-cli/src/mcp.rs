@@ -143,16 +143,29 @@ impl Default for Server {
     }
 }
 
+// BIMObras: o que o servidor diz (instruções, descrições das ferramentas, respostas e erros) leva o nome BIMObras, menos os
+// nomes de formato que um agente devolve (`bimcraft_core::brand::para_exibir`); o `name` do servidor continua `bimcraft`.
+use bimcraft_core::brand::{para_exibir, para_exibir_json};
+
 fn error(id: Value, code: i64, message: impl Into<String>) -> Value {
-    json!({"jsonrpc": "2.0", "id": id, "error": {"code": code, "message": message.into()}})
+    let message = para_exibir(&message.into()).into_owned();
+    json!({"jsonrpc": "2.0", "id": id, "error": {"code": code, "message": message}})
 }
 
 fn text(v: &Value) -> Value {
-    json!({"content": [{"type": "text", "text": serde_json::to_string_pretty(v).unwrap_or_default()}]})
+    let mut v = v.clone();
+    para_exibir_json(&mut v);
+    json!({"content": [{"type": "text", "text": serde_json::to_string_pretty(&v).unwrap_or_default()}]})
 }
 
 fn tool_error(e: &str) -> Value {
-    json!({"content": [{"type": "text", "text": e}], "isError": true})
+    json!({"content": [{"type": "text", "text": para_exibir(e)}], "isError": true})
+}
+
+/// Uma resposta sem imagem (as instruções, a lista de ferramentas) como o agente a lê.
+fn shown(mut v: Value) -> Value {
+    para_exibir_json(&mut v);
+    v
 }
 
 fn tools() -> Value {
@@ -303,15 +316,15 @@ impl Server {
                 if self.reads_only() {
                     instructions.push_str(READ_ONLY_NOTE);
                 }
-                Ok(json!({
+                Ok(shown(json!({
                     "protocolVersion": version,
                     "capabilities": {"tools": {"listChanged": false}},
                     "serverInfo": {"name": "bimcraft", "title": "BIMCraft", "version": env!("CARGO_PKG_VERSION")},
                     "instructions": instructions,
-                }))
+                })))
             }
             "ping" => Ok(json!({})),
-            "tools/list" => Ok(json!({ "tools": tools() })),
+            "tools/list" => Ok(shown(json!({ "tools": tools() }))),
             "tools/call" => {
                 let name = params.get("name").and_then(Value::as_str).ok_or((INVALID_PARAMS, "missing tool `name`".to_string()))?;
                 self.call(name, params.get("arguments").unwrap_or(&Value::Null))

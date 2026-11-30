@@ -1,12 +1,16 @@
-# BIMObras: gera o instalador do Windows (MSI e zip portátil) e o do Mac (DMG, Apple Silicon) a partir do mesmo código.
-#   - num pull request para o main: compila os dois e deixa os pacotes como artefatos da execução (sem release);
+# BIMObras: gera o instalador do Windows (MSI e zip portátil), o do Mac (DMG, Apple Silicon) e o do Linux (AppImage, x86_64) a
+# partir do mesmo código.
+#   - num pull request para o main: compila os três e deixa os pacotes como artefatos da execução (sem release);
 #   - num push no main (ou rodado à mão): cria um release rascunho build-<n>, sobe os arquivos com nomes fixos
-#     (BIMObras-Windows.msi, BIMObras-Windows-portatil.zip, BIMObras-Mac.dmg), publica-o como o mais recente e guarda só
-#     os 5 últimos.
+#     (BIMObras-Windows.msi, BIMObras-Windows-portatil.zip, BIMObras-Mac.dmg, BIMObras-Linux.AppImage) e o SHA256SUMS.txt,
+#     publica-o como o mais recente e guarda só os 5 últimos.
+# Assinatura: pronta para ligar (docs/obras/assinatura.md). Com os segredos do Windows (PFX ou Azure Trusted Signing) ou da
+# Apple, os programas e os instaladores saem assinados (e o app do Mac notarizado); sem eles, o build segue sem assinar, sem
+# falhar, e as notas do release explicam o aviso do Windows e do Mac.
 # Só usa o GITHUB_TOKEN. Não roda o `cargo test --workspace` (leva horas; o workflow "CI" do original já testa cada pull
 # request). Os workflows "Release" e "Discord release post" do original ficam desligados neste fork (gh workflow disable),
 # sem apagar os arquivos, para o merge com o original continuar limpo.
-name: BIMObras — build Windows e Mac
+name: BIMObras — build Windows, Mac e Linux
 
 on:
   pull_request:
@@ -70,6 +74,8 @@ jobs:
           - { os: windows-latest, nome: Windows }
           # macos-15 é Apple Silicon (arm64).
           - { os: macos-15, nome: Mac }
+          # O Ubuntu mais antigo: o AppImage roda nas distribuições com glibc 2.35 ou mais nova.
+          - { os: ubuntu-22.04, nome: Linux }
     env:
       # A chave com que o assistente embaralha a chave de API salva (crates/assistant/src/seal.rs). Opcional: sem o segredo
       # (o caso de hoje) o valor fica vazio e o build usa a chave pública de desenvolvimento, como qualquer build do código.
@@ -77,6 +83,10 @@ jobs:
       # O número deste build, gravado no programa (obras_conta::build_da_compilacao): é o que o Obras compara para avisar de uma
       # versão mais nova (a ferramenta aplicativo_versao).
       OBRAS_BUILD: ${{ github.run_number }}
+      # Quais assinaturas ligar: só os segredos que existirem (sem nenhum, nada é assinado e nada falha).
+      TEM_PFX: ${{ secrets.WINDOWS_CERTIFICATE != '' }}
+      TEM_AZURE: ${{ secrets.AZURE_CLIENT_ID != '' }}
+      TEM_CERT_MAC: ${{ secrets.APPLE_CERTIFICATE != '' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -112,6 +122,42 @@ jobs:
             if ($text.IndexOf('VCRUNTIME140', [StringComparison]::OrdinalIgnoreCase) -ge 0) { throw "$exe precisa do Visual C++ instalado" }
           }
 
+      # Assinatura com um certificado .pfx (WINDOWS_CERTIFICATE em base64 e WINDOWS_CERTIFICATE_PASSWORD): o signtool do SDK
+      # do Windows, com carimbo de tempo. Roda antes do MSI, que leva os programas já assinados.
+      - name: Windows – assinar os programas (certificado .pfx)
+        if: matrix.nome == 'Windows' && env.TEM_PFX == 'true'
+        shell: pwsh
+        env:
+          WINDOWS_CERTIFICATE: ${{ secrets.WINDOWS_CERTIFICATE }}
+          WINDOWS_CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
+        run: |
+          $pfx = "$env:RUNNER_TEMP\obras.pfx"
+          [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:WINDOWS_CERTIFICATE))
+          $signtool = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\signtool.exe" | Sort-Object FullName | Select-Object -Last 1
+          Add-Content -Path $env:GITHUB_ENV -Value "SIGNTOOL=$($signtool.FullName)"
+          $bin = "$PWD\target\x86_64-pc-windows-msvc\release"
+          & $signtool.FullName sign /f $pfx /p $env:WINDOWS_CERTIFICATE_PASSWORD /fd SHA256 /tr http://timestamp.digicert.com /td SHA256 "$bin\bimcraft.exe" "$bin\bimcraft-cli.exe"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      # Assinatura pela Azure Trusted Signing (AZURE_TENANT_ID, AZURE_CLIENT_ID, AZURE_CLIENT_SECRET, AZURE_ENDPOINT,
+      # AZURE_CODE_SIGNING_ACCOUNT, AZURE_CERT_PROFILE), quando não há .pfx.
+      - name: Windows – assinar os programas (Azure Trusted Signing)
+        if: matrix.nome == 'Windows' && env.TEM_PFX != 'true' && env.TEM_AZURE == 'true'
+        uses: azure/trusted-signing-action@v0
+        with:
+          azure-tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          azure-client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          azure-client-secret: ${{ secrets.AZURE_CLIENT_SECRET }}
+          endpoint: ${{ secrets.AZURE_ENDPOINT }}
+          trusted-signing-account-name: ${{ secrets.AZURE_CODE_SIGNING_ACCOUNT }}
+          certificate-profile-name: ${{ secrets.AZURE_CERT_PROFILE }}
+          files-folder: ${{ github.workspace }}\target\x86_64-pc-windows-msvc\release
+          files-folder-filter: exe
+          files-folder-recurse: false
+          file-digest: SHA256
+          timestamp-rfc3161: http://timestamp.acs.microsoft.com
+          timestamp-digest: SHA256
+
       - name: Windows – instalador (MSI)
         if: matrix.nome == 'Windows'
         shell: pwsh
@@ -124,11 +170,40 @@ jobs:
           New-Item -ItemType Directory saida -Force | Out-Null
           & $wix build packaging/windows/bimcraft.wxs -arch x64 -ext WixToolset.UI.wixext -d Version=$version -d BinDir=target\x86_64-pc-windows-msvc\release -o saida\BIMObras-Windows.msi
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          # O .wixpdb que o WiX escreve ao lado do MSI é de depuração: não vai para o release.
+          Remove-Item saida\*.wixpdb -ErrorAction SilentlyContinue
           # Instala numa pasta escolhida, atualiza com um segundo build (o mesmo UpgradeCode) e remove: a pasta tem de ficar.
           $rebuilt = "$env:RUNNER_TEMP\rebuilt.msi"
           & $wix build packaging/windows/bimcraft.wxs -arch x64 -ext WixToolset.UI.wixext -d Version=$version -d BinDir=target\x86_64-pc-windows-msvc\release -o $rebuilt
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           packaging/windows/check-install.ps1 -Msi saida\BIMObras-Windows.msi -Upgrade $rebuilt
+
+      - name: Windows – assinar o instalador (certificado .pfx)
+        if: matrix.nome == 'Windows' && env.TEM_PFX == 'true'
+        shell: pwsh
+        env:
+          WINDOWS_CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
+        run: |
+          & $env:SIGNTOOL sign /f "$env:RUNNER_TEMP\obras.pfx" /p $env:WINDOWS_CERTIFICATE_PASSWORD /fd SHA256 /tr http://timestamp.digicert.com /td SHA256 saida\BIMObras-Windows.msi
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Remove-Item "$env:RUNNER_TEMP\obras.pfx" -ErrorAction SilentlyContinue
+
+      - name: Windows – assinar o instalador (Azure Trusted Signing)
+        if: matrix.nome == 'Windows' && env.TEM_PFX != 'true' && env.TEM_AZURE == 'true'
+        uses: azure/trusted-signing-action@v0
+        with:
+          azure-tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          azure-client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          azure-client-secret: ${{ secrets.AZURE_CLIENT_SECRET }}
+          endpoint: ${{ secrets.AZURE_ENDPOINT }}
+          trusted-signing-account-name: ${{ secrets.AZURE_CODE_SIGNING_ACCOUNT }}
+          certificate-profile-name: ${{ secrets.AZURE_CERT_PROFILE }}
+          files-folder: ${{ github.workspace }}\saida
+          files-folder-filter: msi
+          files-folder-recurse: false
+          file-digest: SHA256
+          timestamp-rfc3161: http://timestamp.acs.microsoft.com
+          timestamp-digest: SHA256
 
       # Os mesmos programas sem instalador, para quem não pode instalar. O script abre o zip e roda o que está dentro.
       - name: Windows – portátil (zip)
@@ -141,16 +216,60 @@ jobs:
           Move-Item "bimobras-$version-windows-x64-portable.zip" saida\BIMObras-Windows-portatil.zip
 
       # ---- Mac -----------------------------------------------------------------------------------------------------------
-      # Só Apple Silicon, assinado ad hoc (sem certificado da Apple) e sem notarização: o macOS pergunta antes de abrir.
+      # Com o certificado Developer ID (APPLE_CERTIFICATE em base64 e APPLE_CERTIFICATE_PASSWORD), o import-cert.sh do original
+      # o põe num chaveiro temporário e o package.sh assina com ele; com APPLE_ID, APPLE_PASSWORD e APPLE_TEAM_ID, também
+      # notariza. Sem eles, assinatura ad hoc e sem notarização: o macOS pergunta antes de abrir.
+      - name: Mac – certificado da Apple
+        if: matrix.nome == 'Mac' && env.TEM_CERT_MAC == 'true'
+        env:
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+        run: packaging/macos/import-cert.sh
+
+      # Só Apple Silicon.
       - name: Mac – aplicativo e DMG
         if: matrix.nome == 'Mac'
+        env:
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         run: |
           rustup target add aarch64-apple-darwin
           packaging/macos/package.sh --arch aarch64
           mkdir -p saida
           cp dist/release/bimobras-*-macos-aarch64.dmg saida/BIMObras-Mac.dmg
 
-      # ---- os dois -------------------------------------------------------------------------------------------------------
+      - name: Mac – apagar o chaveiro temporário
+        if: always() && matrix.nome == 'Mac'
+        run: if [ -n "${MACOS_KEYCHAIN:-}" ]; then security delete-keychain "$MACOS_KEYCHAIN" || true; fi
+
+      # ---- Linux ---------------------------------------------------------------------------------------------------------
+      # O AppImage do empacotamento do repositório (packaging/linux/package.sh), id br.eng.obras.bim. Conferido aberto sem FUSE
+      # (--appimage-extract) e com --version dos dois programas.
+      - name: Linux – bibliotecas
+        if: matrix.nome == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libxkbcommon-dev libwayland-dev libx11-dev libxrandr-dev libxi-dev \
+            libgl1-mesa-dev desktop-file-utils
+
+      - name: Linux – AppImage
+        if: matrix.nome == 'Linux'
+        run: |
+          packaging/linux/package.sh --formats appimage
+          mkdir -p saida
+          cp dist/release/bimobras-*-linux-x86_64.AppImage saida/BIMObras-Linux.AppImage
+          chmod +x saida/BIMObras-Linux.AppImage
+          teste="$RUNNER_TEMP/appimage"
+          mkdir -p "$teste"
+          (cd "$teste" && "$GITHUB_WORKSPACE/saida/BIMObras-Linux.AppImage" --appimage-extract >/dev/null)
+          disse="$("$teste/squashfs-root/AppRun" --version)"
+          echo "$disse"
+          case "$disse" in BIMObras*) ;; *) echo "o AppImage não disse BIMObras: $disse"; exit 1 ;; esac
+          "$teste/squashfs-root/usr/bin/bimcraft-cli" --version
+          ls "$teste/squashfs-root/br.eng.obras.bim.desktop" "$teste/squashfs-root/usr/share/doc/bimcraft/NOTICE"
+
+      # ---- os três -------------------------------------------------------------------------------------------------------
       - name: Pacotes gerados
         shell: bash
         run: ls -l saida
@@ -175,12 +294,26 @@ jobs:
   release:
     name: Publicar versão
     needs: [prep, build]
-    # Publica o que ficou pronto: o Windows sai mesmo quando o Mac falha (as notas dizem o que faltou).
+    # Publica o que ficou pronto: o Windows sai mesmo quando o Mac ou o Linux falham (as notas dizem o que faltou).
     if: ${{ always() && github.event_name != 'pull_request' && needs.prep.result == 'success' }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
+      # As somas SHA-256 de cada arquivo, para quem baixar conferir (sha256sum -c SHA256SUMS.txt).
+      - name: SHA256SUMS.txt
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: build-${{ github.run_number }}
+        run: |
+          mkdir -p arquivos
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --dir arquivos --pattern 'BIMObras-*' || true
+          if [ -n "$(ls -A arquivos)" ]; then
+            (cd arquivos && sha256sum -- * > ../SHA256SUMS.txt)
+            cat SHA256SUMS.txt
+            gh release upload "$TAG" SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --clobber
+          fi
+
       - name: Publicar o release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -189,6 +322,9 @@ jobs:
           VERSAO: ${{ needs.prep.outputs.versao }}
           BUILD: ${{ needs.build.result }}
           MSG: ${{ github.event.head_commit.message || 'build manual' }}
+          # O aviso do Windows e o do Mac só entram quando o build não foi assinado (docs/obras/assinatura.md).
+          ASSINADO_WIN: ${{ secrets.WINDOWS_CERTIFICATE != '' || secrets.AZURE_CLIENT_ID != '' }}
+          ASSINADO_MAC: ${{ secrets.APPLE_CERTIFICATE != '' && secrets.APPLE_ID != '' }}
         run: |
           arquivos="$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets -q '.assets[].name' || true)"
           echo "$arquivos"
@@ -200,17 +336,30 @@ jobs:
           falta=""
           echo "$arquivos" | grep -qx "BIMObras-Windows.msi" || falta="${falta}**O Windows não saiu nesta versão** (use a anterior). "
           echo "$arquivos" | grep -qx "BIMObras-Mac.dmg" || falta="${falta}**O Mac não saiu nesta versão** (use a anterior). "
+          echo "$arquivos" | grep -qx "BIMObras-Linux.AppImage" || falta="${falta}**O Linux não saiu nesta versão** (use a anterior). "
+          aviso_win=""
+          if [ "$ASSINADO_WIN" != "true" ]; then
+            aviso_win='O programa não tem assinatura digital, então o Windows pode mostrar "O Windows protegeu o computador" (SmartScreen): clique em **Mais informações › Executar assim mesmo**.'
+          fi
+          aviso_mac=""
+          if [ "$ASSINADO_MAC" != "true" ]; then
+            aviso_mac='O app não é notarizado pela Apple: na primeira vez, clique com o botão direito no BIMObras › **Abrir**; se o macOS ainda bloquear, vá em **Ajustes do Sistema › Privacidade e Segurança › Abrir Mesmo Assim**.'
+          fi
           data="$(TZ=America/Sao_Paulo date +'%d/%m/%Y')"
           hora="$(TZ=America/Sao_Paulo date +'%H:%M')"
           curto="$(echo "$GITHUB_SHA" | cut -c1-7)"
           resumo="$(printf '%s' "$MSG" | head -1)"
           cat > notas.md <<EOF
-          BIMObras ${VERSAO}, gerado em ${data} às ${hora} a partir do commit ${curto}. Windows e Mac saem do mesmo código.
+          BIMObras ${VERSAO}, gerado em ${data} às ${hora} a partir do commit ${curto}. Windows, Mac e Linux saem do mesmo código.
 
-          **Windows:** \`BIMObras-Windows.msi\` instala o BIMObras (menu Iniciar; atalho na área de trabalho se você marcar). \`BIMObras-Windows-portatil.zip\` roda sem instalar: descompacte e abra o \`bimcraft.exe\`.
-          O programa não tem assinatura digital, então o Windows pode mostrar "O Windows protegeu o computador" (SmartScreen): clique em **Mais informações › Executar assim mesmo**.
+          **Windows:** \`BIMObras-Windows.msi\` instala o BIMObras (menu Iniciar; atalho na área de trabalho se você marcar). \`BIMObras-Windows-portatil.zip\` roda sem instalar: descompacte e abra o \`BIMObras.exe\`.
+          ${aviso_win}
 
-          **Mac (Apple Silicon, M1 ou mais novo):** abra \`BIMObras-Mac.dmg\` e arraste o BIMObras para Aplicativos. O app não é notarizado pela Apple: na primeira vez, clique com o botão direito no BIMObras › **Abrir**; se o macOS ainda bloquear, vá em **Ajustes do Sistema › Privacidade e Segurança › Abrir Mesmo Assim**.
+          **Mac (Apple Silicon, M1 ou mais novo):** abra \`BIMObras-Mac.dmg\` e arraste o BIMObras para Aplicativos. ${aviso_mac}
+
+          **Linux (x86_64):** \`BIMObras-Linux.AppImage\`: dê permissão de execução (\`chmod +x BIMObras-Linux.AppImage\`) e abra.
+
+          Para conferir um arquivo baixado: \`sha256sum -c SHA256SUMS.txt --ignore-missing\`.
 
           O BIMObras é baseado no BIMCraft, de IPedrax. Mais em https://obras.eng.br.
 

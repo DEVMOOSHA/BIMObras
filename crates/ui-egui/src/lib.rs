@@ -7616,7 +7616,7 @@ impl BimApp {
                         }
                     });
                 });
-                ui.add(egui::Label::new(RichText::new(&self.status.text)).selectable(true));
+                ui.add(egui::Label::new(RichText::new(brand::rebrand_owned(&self.status.text))).selectable(true));
             });
         });
         // A new message hasn't been copied: the button says Copy again.

@@ -1,5 +1,6 @@
 //! `bimcraft-cli`: BIMCraft from the command line. Scripts, conversion, and an MCP server for
-//! agents, all through the same commands.
+//! agents, all through the same commands. BIMObras: o programa continua `bimcraft-cli` (o `.mcp.json` aponta para ele), e o que
+//! ele diz à pessoa e aos agentes leva o nome BIMObras (`bimcraft_core::brand::para_exibir`).
 
 mod mcp;
 mod pyaddins;
@@ -16,7 +17,9 @@ use bimcraft_plugin::{Level, Plugins};
 use bimcraft_pyaddins::skill;
 use serde_json::{Value, json};
 
-const USAGE: &str = "USAGE:
+const USAGE: &str = "bimcraft-cli: BIMObras from the command line (scripts, conversion and an MCP server for agents).
+
+USAGE:
   bimcraft-cli run [FILE] [--sample | --highrise] [--cmd 'ID {json}']… [--script FILE]… [--save PATH]…
       Open FILE (a .bimc project or an earlier .bimcraft, or an .ifc or Revit .rvt file to import) or start empty, then in order: build the sample house, run
       commands and scripts (one `ID {json}` per line), save. --save writes by extension:
@@ -38,12 +41,19 @@ const USAGE: &str = "USAGE:
   bimcraft-cli skill             the skill itself
   bimcraft-cli --version         the release";
 
+/// BIMObras: o que vai para a pessoa diz BIMObras, menos os nomes de formato (`bimcraft_core::brand::para_exibir_json`).
+fn shown(v: &Value) -> Value {
+    let mut v = v.clone();
+    bimcraft_core::brand::para_exibir_json(&mut v);
+    v
+}
+
 fn print(out: &mut impl Write, v: &Value) -> Result<(), String> {
-    writeln!(out, "{v}").map_err(|e| format!("stdout: {e}"))
+    writeln!(out, "{}", shown(v)).map_err(|e| format!("stdout: {e}"))
 }
 
 fn print_pretty(out: &mut impl Write, v: &Value) -> Result<(), String> {
-    writeln!(out, "{}", serde_json::to_string_pretty(v).unwrap_or_default()).map_err(|e| format!("stdout: {e}"))
+    writeln!(out, "{}", serde_json::to_string_pretty(&shown(v)).unwrap_or_default()).map_err(|e| format!("stdout: {e}"))
 }
 
 /// What a plugin log line says its level is, for the command line.
@@ -127,7 +137,7 @@ fn cli(args: &[String], out: &mut impl Write) -> Result<(), String> {
             note_plugins(&plugins, &mut seen);
             print_pretty(out, &list)
         }
-        [cmd] if cmd == "skill" => write!(out, "{}", skill::SKILL).map_err(|e| format!("stdout: {e}")),
+        [cmd] if cmd == "skill" => write!(out, "{}", bimcraft_core::brand::para_exibir(skill::SKILL)).map_err(|e| format!("stdout: {e}")),
         [cmd, sub, dir @ ..] if cmd == "skill" && sub == "install" && dir.len() <= 1 => {
             let home = match dir {
                 [d] => std::path::PathBuf::from(d),
@@ -139,7 +149,7 @@ fn cli(args: &[String], out: &mut impl Write) -> Result<(), String> {
             }
             line(
                 out,
-                "\nGive the agent BIMCraft's tools (--connect: the project open in the window, started with `bimcraft --control 0`):"
+                "\nGive the agent BIMObras's tools (--connect: the project open in the window, started with `bimcraft --control 0`):"
                     .into(),
             )?;
             for c in skill::mcp_commands(&skill::cli_beside()) {
@@ -148,7 +158,7 @@ fn cli(args: &[String], out: &mut impl Write) -> Result<(), String> {
             Ok(())
         }
         [flag] if flag == "--version" || flag == "-V" => {
-            writeln!(out, "bimcraft-cli {}", env!("CARGO_PKG_VERSION")).map_err(|e| format!("stdout: {e}"))
+            writeln!(out, "bimcraft-cli {} ({})", env!("CARGO_PKG_VERSION"), bimcraft_core::brand::NAME).map_err(|e| format!("stdout: {e}"))
         }
         _ => Err(USAGE.into()),
     }
@@ -265,14 +275,14 @@ fn main() -> ExitCode {
         let mut server = match mcp_args(&args[1..]).and_then(mcp_server) {
             Ok(server) => server,
             Err(e) => {
-                eprintln!("bimcraft-cli mcp: {e}");
+                eprintln!("bimcraft-cli mcp: {}", bimcraft_core::brand::para_exibir(&e));
                 return ExitCode::FAILURE;
             }
         };
         return match server.serve(std::io::stdin().lock(), std::io::stdout().lock()) {
             Ok(()) => ExitCode::SUCCESS,
             Err(e) => {
-                eprintln!("bimcraft-cli mcp: {e}");
+                eprintln!("bimcraft-cli mcp: {}", bimcraft_core::brand::para_exibir(&e.to_string()));
                 ExitCode::FAILURE
             }
         };
@@ -280,7 +290,7 @@ fn main() -> ExitCode {
     match cli(&args, &mut std::io::stdout().lock()) {
         Ok(()) => ExitCode::SUCCESS,
         Err(e) => {
-            eprintln!("{e}");
+            eprintln!("{}", bimcraft_core::brand::para_exibir(&e));
             ExitCode::FAILURE
         }
     }
@@ -304,7 +314,8 @@ mod tests {
         assert!(skill::installed(home.path()), "{out}");
         assert!(out.contains("Claude Code: ") && out.contains("Codex: "), "{out}");
         assert!(out.contains("claude mcp add bimcraft -- ") && out.contains("codex mcp add bimcraft -- "), "{out}");
-        assert_eq!(cli_out(&["skill"]).unwrap(), skill::SKILL);
+        // BIMObras: o que se mostra leva o nome da marca.
+        assert_eq!(cli_out(&["skill"]).unwrap(), bimcraft_core::brand::para_exibir(skill::SKILL));
         assert!(cli_out(&["skill", "uninstall"]).is_err());
     }
 
@@ -414,7 +425,7 @@ modify {"id":"$last","mark":"Entry"}"#,
 
     #[test]
     fn version_names_the_release() {
-        let line = format!("bimcraft-cli {}\n", env!("CARGO_PKG_VERSION"));
+        let line = format!("bimcraft-cli {} (BIMObras)\n", env!("CARGO_PKG_VERSION"));
         assert_eq!(cli_out(&["--version"]).unwrap(), line);
         assert_eq!(cli_out(&["-V"]).unwrap(), line);
         assert!(cli_out(&["--version", "x"]).unwrap_err().contains("USAGE"));
