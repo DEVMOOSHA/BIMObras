@@ -1,0 +1,23 @@
+[package]
+name = "obras-conta"
+description = "BIMObras: entrar com a conta do Obras (obras.eng.br): login OAuth 2.1 com PKCE pelo navegador, liberação do programa e o MCP do Obras"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+serde = { workspace = true }
+serde_json = { workspace = true }
+# HTTPS ao Obras: o mesmo ureq (rustls) e o mesmo ring do atualizador.
+ureq = { workspace = true }
+ring = { workspace = true }
+base64 = { workspace = true }
+url = { workspace = true }
+webbrowser = { workspace = true }
+# O cofre do sistema: Chaveiro (Mac), Gerenciador de Credenciais (Windows), keyutils (Linux).
+keyring = { workspace = true }

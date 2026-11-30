@@ -1,0 +1,232 @@
+# BIMObras: gera o instalador do Windows (MSI e zip portátil) e o do Mac (DMG, Apple Silicon) a partir do mesmo código.
+#   - num pull request para o main: compila os dois e deixa os pacotes como artefatos da execução (sem release);
+#   - num push no main (ou rodado à mão): cria um release rascunho build-<n>, sobe os arquivos com nomes fixos
+#     (BIMObras-Windows.msi, BIMObras-Windows-portatil.zip, BIMObras-Mac.dmg), publica-o como o mais recente e guarda só
+#     os 5 últimos.
+# Só usa o GITHUB_TOKEN. Não roda o `cargo test --workspace` (leva horas; o workflow "CI" do original já testa cada pull
+# request). Os workflows "Release" e "Discord release post" do original ficam desligados neste fork (gh workflow disable),
+# sem apagar os arquivos, para o merge com o original continuar limpo.
+name: BIMObras — build Windows e Mac
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Um push novo no mesmo pull request (ou no main) torna o anterior inútil.
+concurrency:
+  group: obras-build-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # O rascunho do release, que os builds preenchem (os instaladores vão direto para ele, não para os artefatos).
+  prep:
+    name: Rascunho da versão
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      versao: ${{ steps.versao.outputs.versao }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: Cargo.toml
+          sparse-checkout-cone-mode: false
+
+      - name: Versão do Cargo.toml
+        id: versao
+        run: |
+          versao="$(awk '/^\[/ { pkg = ($0 == "[workspace.package]"); next } pkg && $1 == "version" { gsub(/[" ]/, "", $3); print $3; exit }' Cargo.toml)"
+          [ -n "$versao" ] || { echo "não achei a versão em Cargo.toml"; exit 1; }
+          echo "versao=$versao" >> "$GITHUB_OUTPUT"
+
+      - name: Criar o rascunho
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: build-${{ github.run_number }}
+        run: |
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "BIMObras – build ${{ github.run_number }}" --notes "gerando…" --draft
+
+  build:
+    name: Build ${{ matrix.nome }}
+    needs: prep
+    # No pull request o rascunho não existe (prep pulado): o build roda do mesmo jeito.
+    if: ${{ !cancelled() && (needs.prep.result == 'success' || needs.prep.result == 'skipped') }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 150
+    permissions:
+      contents: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-latest, nome: Windows }
+          # macos-15 é Apple Silicon (arm64).
+          - { os: macos-15, nome: Mac }
+    env:
+      # A chave com que o assistente embaralha a chave de API salva (crates/assistant/src/seal.rs). Opcional: sem o segredo
+      # (o caso de hoje) o valor fica vazio e o build usa a chave pública de desenvolvimento, como qualquer build do código.
+      BIMCRAFT_KEY_SECRET: ${{ secrets.BIMCRAFT_KEY_SECRET }}
+      # O número deste build, gravado no programa (obras_conta::build_da_compilacao): é o que o Obras compara para avisar de uma
+      # versão mais nova (a ferramenta aplicativo_versao).
+      OBRAS_BUILD: ${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Rust
+        shell: bash
+        run: rustup update stable && rustup default stable
+
+      # As dependências compiladas ficam guardadas entre execuções (o egui e o wgpu do zero levam uns 15 minutos).
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: obras-${{ matrix.nome }}
+          cache-on-failure: true
+
+      # ---- Windows -------------------------------------------------------------------------------------------------------
+      # A biblioteca C vai dentro do .exe (como no release do original): roda num Windows sem o Visual C++ instalado.
+      - name: Windows – compilar
+        if: matrix.nome == 'Windows'
+        env:
+          CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS: -C target-feature=+crt-static
+        run: cargo build --release --locked --target x86_64-pc-windows-msvc -p bimcraft -p bimcraft-cli
+
+      - name: Windows – conferir o .exe
+        if: matrix.nome == 'Windows'
+        shell: pwsh
+        run: |
+          $bin = "$PWD\target\x86_64-pc-windows-msvc\release"
+          # O Explorer mostra o bimcraft.exe com o ícone que o build.rs põe dentro dele: conta como o Explorer conta.
+          Add-Type -Namespace Win32 -Name Shell -MemberDefinition '[DllImport("shell32.dll", CharSet = CharSet.Unicode)] public static extern int ExtractIconExW(string file, int index, IntPtr large, IntPtr small, int n);'
+          $icons = [Win32.Shell]::ExtractIconExW("$bin\bimcraft.exe", -1, [IntPtr]::Zero, [IntPtr]::Zero, 0)
+          if ($icons -ne 1) { throw "bimcraft.exe deveria ter um ícone, não $icons" }
+          foreach ($exe in 'bimcraft.exe', 'bimcraft-cli.exe') {
+            $text = [Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes("$bin\$exe"))
+            if ($text.IndexOf('VCRUNTIME140', [StringComparison]::OrdinalIgnoreCase) -ge 0) { throw "$exe precisa do Visual C++ instalado" }
+          }
+
+      - name: Windows – instalador (MSI)
+        if: matrix.nome == 'Windows'
+        shell: pwsh
+        run: |
+          $version = (Select-String -Path Cargo.toml -Pattern '^version = "(.+)"').Matches[0].Groups[1].Value
+          dotnet tool install --global wix --version 5.0.2
+          $wix = "$env:USERPROFILE\.dotnet\tools\wix.exe"
+          & $wix extension add -g WixToolset.UI.wixext/5.0.2
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          New-Item -ItemType Directory saida -Force | Out-Null
+          & $wix build packaging/windows/bimcraft.wxs -arch x64 -ext WixToolset.UI.wixext -d Version=$version -d BinDir=target\x86_64-pc-windows-msvc\release -o saida\BIMObras-Windows.msi
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          # Instala numa pasta escolhida, atualiza com um segundo build (o mesmo UpgradeCode) e remove: a pasta tem de ficar.
+          $rebuilt = "$env:RUNNER_TEMP\rebuilt.msi"
+          & $wix build packaging/windows/bimcraft.wxs -arch x64 -ext WixToolset.UI.wixext -d Version=$version -d BinDir=target\x86_64-pc-windows-msvc\release -o $rebuilt
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          packaging/windows/check-install.ps1 -Msi saida\BIMObras-Windows.msi -Upgrade $rebuilt
+
+      # Os mesmos programas sem instalador, para quem não pode instalar. O script abre o zip e roda o que está dentro.
+      - name: Windows – portátil (zip)
+        if: matrix.nome == 'Windows'
+        shell: pwsh
+        run: |
+          $version = (Select-String -Path Cargo.toml -Pattern '^version = "(.+)"').Matches[0].Groups[1].Value
+          packaging/windows/portable.ps1 -Version $version -BinDir target\x86_64-pc-windows-msvc\release
+          # O nome que o script dá (o PORTABLE que ele põe no GITHUB_ENV só vale nos passos seguintes).
+          Move-Item "bimobras-$version-windows-x64-portable.zip" saida\BIMObras-Windows-portatil.zip
+
+      # ---- Mac -----------------------------------------------------------------------------------------------------------
+      # Só Apple Silicon, assinado ad hoc (sem certificado da Apple) e sem notarização: o macOS pergunta antes de abrir.
+      - name: Mac – aplicativo e DMG
+        if: matrix.nome == 'Mac'
+        run: |
+          rustup target add aarch64-apple-darwin
+          packaging/macos/package.sh --arch aarch64
+          mkdir -p saida
+          cp dist/release/bimobras-*-macos-aarch64.dmg saida/BIMObras-Mac.dmg
+
+      # ---- os dois -------------------------------------------------------------------------------------------------------
+      - name: Pacotes gerados
+        shell: bash
+        run: ls -l saida
+
+      - name: Artefatos do pull request
+        if: github.event_name == 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: BIMObras-${{ matrix.nome }}
+          path: saida/*
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Enviar para o rascunho da versão
+        if: github.event_name != 'pull_request'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: build-${{ github.run_number }}
+        run: gh release upload "$TAG" saida/* --repo "$GITHUB_REPOSITORY" --clobber
+
+  release:
+    name: Publicar versão
+    needs: [prep, build]
+    # Publica o que ficou pronto: o Windows sai mesmo quando o Mac falha (as notas dizem o que faltou).
+    if: ${{ always() && github.event_name != 'pull_request' && needs.prep.result == 'success' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Publicar o release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: build-${{ github.run_number }}
+          NUMERO: ${{ github.run_number }}
+          VERSAO: ${{ needs.prep.outputs.versao }}
+          BUILD: ${{ needs.build.result }}
+          MSG: ${{ github.event.head_commit.message || 'build manual' }}
+        run: |
+          arquivos="$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets -q '.assets[].name' || true)"
+          echo "$arquivos"
+          if [ -z "$arquivos" ] || [ "$BUILD" = "cancelled" ]; then
+            gh release delete "$TAG" --repo "$GITHUB_REPOSITORY" --yes --cleanup-tag || true
+            echo "nenhum pacote gerado (ou build cancelado): rascunho apagado"
+            exit 1
+          fi
+          falta=""
+          echo "$arquivos" | grep -qx "BIMObras-Windows.msi" || falta="${falta}**O Windows não saiu nesta versão** (use a anterior). "
+          echo "$arquivos" | grep -qx "BIMObras-Mac.dmg" || falta="${falta}**O Mac não saiu nesta versão** (use a anterior). "
+          data="$(TZ=America/Sao_Paulo date +'%d/%m/%Y')"
+          hora="$(TZ=America/Sao_Paulo date +'%H:%M')"
+          curto="$(echo "$GITHUB_SHA" | cut -c1-7)"
+          resumo="$(printf '%s' "$MSG" | head -1)"
+          cat > notas.md <<EOF
+          BIMObras ${VERSAO}, gerado em ${data} às ${hora} a partir do commit ${curto}. Windows e Mac saem do mesmo código.
+
+          **Windows:** \`BIMObras-Windows.msi\` instala o BIMObras (menu Iniciar; atalho na área de trabalho se você marcar). \`BIMObras-Windows-portatil.zip\` roda sem instalar: descompacte e abra o \`bimcraft.exe\`.
+          O programa não tem assinatura digital, então o Windows pode mostrar "O Windows protegeu o computador" (SmartScreen): clique em **Mais informações › Executar assim mesmo**.
+
+          **Mac (Apple Silicon, M1 ou mais novo):** abra \`BIMObras-Mac.dmg\` e arraste o BIMObras para Aplicativos. O app não é notarizado pela Apple: na primeira vez, clique com o botão direito no BIMObras › **Abrir**; se o macOS ainda bloquear, vá em **Ajustes do Sistema › Privacidade e Segurança › Abrir Mesmo Assim**.
+
+          O BIMObras é baseado no BIMCraft, de IPedrax. Mais em https://obras.eng.br.
+
+          ${falta}
+
+          Alterações: ${resumo}
+          EOF
+          gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --title "BIMObras ${VERSAO} – ${data} (build ${NUMERO})" \
+            --notes-file notas.md --draft=false --latest
+
+      - name: Manter só as 5 últimas versões
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release list --repo "$GITHUB_REPOSITORY" --limit 100 --json tagName,isDraft,createdAt \
+            -q '[.[] | select((.isDraft | not) and (.tagName | startswith("build-")))] | sort_by(.createdAt) | reverse | .[5:] | .[].tagName' |
+            while read -r tag; do
+              [ -n "$tag" ] && { gh release delete "$tag" --repo "$GITHUB_REPOSITORY" --yes --cleanup-tag || true; }
+            done

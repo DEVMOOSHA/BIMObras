@@ -137,12 +137,12 @@ impl Version {
     }
 }
 
-/// The creating application's default name.
-pub const CREATOR: &str = "BIMCraft";
+/// The creating application's default name (BIMObras: o nome da marca, `brand::NAME`).
+pub const CREATOR: &str = crate::brand::NAME;
 
 /// The producing application's default name, including this build's version.
 pub fn producer() -> String {
-    format!("{CREATOR} {}", env!("CARGO_PKG_VERSION"))
+    crate::brand::with_version()
 }
 
 /// How a PDF file is written, besides its pages.
@@ -505,12 +505,8 @@ mod tests {
                 body.split_once("\nendobj").unwrap().0
             });
             for (key, tag, expected) in [
-                ("Creator", "xmp:CreatorTool", creator.unwrap_or("BIMCraft").to_string()),
-                (
-                    "Producer",
-                    "pdf:Producer",
-                    producer.map(str::to_string).unwrap_or_else(|| format!("BIMCraft {}", env!("CARGO_PKG_VERSION"))),
-                ),
+                ("Creator", "xmp:CreatorTool", creator.unwrap_or(CREATOR).to_string()),
+                ("Producer", "pdf:Producer", producer.map(str::to_string).unwrap_or_else(super::producer)),
             ] {
                 if archive == Archive::A4 || version == Version::V20 || expected.trim().is_empty() {
                     assert!(!info.unwrap_or_default().contains(&format!("/{key}")), "{archive:?}: no {key} in Info");

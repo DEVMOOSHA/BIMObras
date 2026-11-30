@@ -1,8 +1,11 @@
 #!/usr/bin/env bash
-# Build, sign and, when it can, notarize BIMCraft for macOS:
+# Build, sign and, when it can, notarize BIMObras (BIMCraft with the Obras brand) for macOS:
 #
-#   $DIST/bimcraft-<version>-macos-<arch>.dmg      BIMCraft.app, to drag to Applications
+#   $DIST/bimobras-<version>-macos-<arch>.dmg      BIMObras.app, to drag to Applications
 #   $DIST/bimcraft-cli-<version>-macos-<arch>.zip  bimcraft-cli, the readme and the licences
+#
+# BIMObras: o app leva o nome e o ícone da marca (NAME abaixo; Info.plist.in); os programas continuam bimcraft e
+# bimcraft-cli. No Obras sai só para Apple Silicon (--arch aarch64), assinado ad hoc e sem notarização.
 #
 # Usage: packaging/macos/package.sh [--arch universal|aarch64|x86_64] [--skip-build]
 #
@@ -40,8 +43,10 @@ export MACOSX_DEPLOYMENT_TARGET=11.0
 IDENTITY="${MACOS_SIGN_IDENTITY:--}"
 SHORT_VERSION="${VERSION%%-*}"
 WORK="$CARGO_TARGET_DIR/macos-package"
-APP="$WORK/BIMCraft.app"
-DMG="$DIST/bimcraft-$VERSION-macos-$ARCH.dmg"
+# The name Finder shows: the bundle, its executable and its icon (CFBundleName, CFBundleExecutable, CFBundleIconFile).
+NAME=BIMObras
+APP="$WORK/$NAME.app"
+DMG="$DIST/bimobras-$VERSION-macos-$ARCH.dmg"
 CLI_ZIP="$DIST/bimcraft-cli-$VERSION-macos-$ARCH.zip"
 
 NOTARIZE=0
@@ -53,7 +58,7 @@ else
   warn "macOS: APPLE_ID, APPLE_PASSWORD and APPLE_TEAM_ID aren't all set, so signed but not notarized"
 fi
 
-echo "==> BIMCraft $VERSION for macOS ($ARCH), identity: $IDENTITY, notarize: $NOTARIZE"
+echo "==> $NAME $VERSION for macOS ($ARCH), identity: $IDENTITY, notarize: $NOTARIZE"
 
 # ---- build -------------------------------------------------------------------------------------
 if [ "$SKIP_BUILD" = 0 ]; then
@@ -98,12 +103,12 @@ notarize() {
   fi
 }
 
-# ---- BIMCraft.app ------------------------------------------------------------------------------
+# ---- BIMObras.app ------------------------------------------------------------------------------
 echo "==> assembling $APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 # The executable and the icon carry the name Finder shows (CFBundleExecutable, CFBundleIconFile).
-cp "$WORK/bin/bimcraft" "$APP/Contents/MacOS/BIMCraft"
-cp "$ROOT/assets/app-icon/bimcraft.icns" "$APP/Contents/Resources/BIMCraft.icns"
+cp "$WORK/bin/bimcraft" "$APP/Contents/MacOS/$NAME"
+cp "$ROOT/assets/app-icon/bimcraft.icns" "$APP/Contents/Resources/$NAME.icns"
 # The licences, the notice and the fonts' OFL, sealed with the bundle's signature (it is signed below).
 copy_docs "$APP/Contents/Resources"
 sed -e "s/@VERSION@/$VERSION/g" -e "s/@SHORT_VERSION@/$SHORT_VERSION/g" -e "s/@BUILD_SHA@/$BUILD_SHA/g" \
@@ -112,13 +117,13 @@ plutil -lint "$APP/Contents/Info.plist"
 printf 'APPL????' >"$APP/Contents/PkgInfo"
 
 # Inside out: the executable, then the bundle (no --deep on the bundle's own signature).
-sign --options runtime --entitlements "$HERE/entitlements.plist" "$APP/Contents/MacOS/BIMCraft"
+sign --options runtime --entitlements "$HERE/entitlements.plist" "$APP/Contents/MacOS/$NAME"
 sign --options runtime --entitlements "$HERE/entitlements.plist" "$APP"
 codesign --verify --strict --deep --verbose=2 "$APP"
 
 if [ "$NOTARIZE" = 1 ]; then
-  ditto -c -k --keepParent "$APP" "$WORK/BIMCraft-notarize.zip"
-  notarize "$WORK/BIMCraft-notarize.zip"
+  ditto -c -k --keepParent "$APP" "$WORK/$NAME-notarize.zip"
+  notarize "$WORK/$NAME-notarize.zip"
   xcrun stapler staple "$APP"
   xcrun stapler validate "$APP"
   spctl --assess --type execute -vvv "$APP"
@@ -134,7 +139,7 @@ mount_dmg() { mkdir -p "$MNT"; retry hdiutil attach "$@" -nobrowse -noautoopen -
 unmount_dmg() { retry hdiutil detach "$MNT" || hdiutil detach -force "$MNT"; }
 
 mkdir -p "$STAGE"
-ditto "$APP" "$STAGE/BIMCraft.app"
+ditto "$APP" "$STAGE/$NAME.app"
 xattr -cr "$STAGE" # before the link: xattr follows it into /Applications
 ln -s /Applications "$STAGE/Applications"
 rm -f "$DMG"
@@ -142,7 +147,7 @@ rm -f "$DMG"
 # com.apple.FinderInfo attribute on a file once the app is copied out, and `codesign --strict`
 # refuses the app for it (issue 15). A plain copy into a volume carries only what the staging tree has.
 # The image doesn't open its window when mounted: `bless --openfolder` is refused on Apple Silicon.
-retry hdiutil create -srcfolder "$STAGE" -volname BIMCraft -fs HFS+ -format UDZO -imagekey zlib-level=9 -ov "$DMG"
+retry hdiutil create -srcfolder "$STAGE" -volname "$NAME" -fs HFS+ -format UDZO -imagekey zlib-level=9 -ov "$DMG"
 # Only a real identity signs the image. An ad hoc signature on it makes Gatekeeper refuse to mount a
 # downloaded copy ("Move to Trash"); unsigned, it mounts, and the app inside is still checked below.
 if [ "$IDENTITY" != "-" ]; then
@@ -154,7 +159,7 @@ fi
 # (crates/update/src/macos.rs) copy it: that copy has to verify, not only the staging tree.
 rm -rf "$WORK/from-dmg.app"
 mount_dmg "$DMG" -readonly -noverify
-ditto "$MNT/BIMCraft.app" "$WORK/from-dmg.app" || true
+ditto "$MNT/$NAME.app" "$WORK/from-dmg.app" || true
 unmount_dmg
 codesign --verify --strict --deep --verbose=2 "$WORK/from-dmg.app"
 if [ "$NOTARIZE" = 1 ]; then
@@ -178,6 +183,6 @@ ditto -c -k --keepParent "$CLI_DIR" "$CLI_ZIP"
 if [ "$NOTARIZE" = 1 ]; then notarize "$CLI_ZIP"; fi
 
 "$WORK/bin/bimcraft-cli" --version
-"$APP/Contents/MacOS/BIMCraft" --version
+"$APP/Contents/MacOS/$NAME" --version
 echo "==> done"
 ls -lh "$DMG" "$CLI_ZIP"

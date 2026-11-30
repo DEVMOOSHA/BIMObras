@@ -184,7 +184,7 @@ impl Profile {
 
     pub fn name(self) -> &'static str {
         match self {
-            Profile::BimCraft => "BIMCraft",
+            Profile::BimCraft => crate::brand::shown(),
             Profile::Revit => "Revit-like",
             Profile::Archicad => "Archicad-like",
             Profile::Empty => "Empty",
@@ -2156,7 +2156,7 @@ fn parse_json_file(value: &Value, mut out: ParsedProfile) -> ParsedProfile {
 
 /// The v2 text: `<action> = <binding>`, one line per binding, actions by id.
 pub fn serialize_shortcuts(shortcuts: &Shortcuts, mode: ExportMode) -> String {
-    let mut text = String::from("# BIMCraft keyboard shortcuts\n# version: 2\nversion = 2\n");
+    let mut text = format!("# {} keyboard shortcuts\n# version: 2\nversion = 2\n", crate::brand::shown());
     text.push_str(&format!("profile = {}\n\n", shortcuts.profile.code()));
     for (id, keys) in shortcuts.actions() {
         if keys.is_empty() {
@@ -2224,7 +2224,7 @@ fn escape_cell(text: &str) -> String {
 /// the reserved combinations, and any conflicts.
 pub fn markdown(shortcuts: &Shortcuts, options: &MarkdownOptions) -> String {
     let lang = options.lang;
-    let mut text = String::from("# BIMCraft — ");
+    let mut text = format!("# {} — ", crate::brand::shown());
     text.push_str(&localized(lang, "Keyboard Shortcuts"));
     text.push_str("\n\n");
     text.push_str(&format!(

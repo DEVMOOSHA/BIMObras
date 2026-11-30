@@ -153,6 +153,7 @@ impl BimApp {
 
     /// The File menu's updates items: the switch for the check at startup, and a check now.
     pub(crate) fn update_menu(&mut self, ui: &mut Ui) {
+        self.conta_no_menu(ui); // BIMObras: a conta do Obras e Sair (`conta.rs`)
         let Some(updates) = self.updates.as_mut() else { return };
         ui.separator();
         let mut on = updates.checks_at_startup();

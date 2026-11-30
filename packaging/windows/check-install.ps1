@@ -1,3 +1,4 @@
+# BIMObras: as pastas e as chaves de registro são as da marca (Program Files\BIMObras, Software\BIMObras, App Paths\bimobras.exe).
 # Checks the MSI's setup wizard leads Welcome > Folder > Shortcuts > Ready (read from the MSI's tables: a script can't click
 # through it), then installs it into a folder of the user's choosing, as the folder page does, upgrades it with a second
 # build of the same source, as an update does, and checks the folder is kept; then removes it. Needs an administrator
@@ -16,8 +17,8 @@ $msiPath = (Resolve-Path $Msi).Path
 $upgradePath = (Resolve-Path $Upgrade).Path
 $work = if ($env:RUNNER_TEMP) { $env:RUNNER_TEMP } else { $env:TEMP }
 # Not Program Files, and with a space in the name, as a folder somebody types would have.
-$dir = Join-Path $work 'BIMCraft elsewhere'
-$programFiles = Join-Path $env:ProgramFiles 'BIMCraft'
+$dir = Join-Path $work 'BIMObras elsewhere'
+$programFiles = Join-Path $env:ProgramFiles 'BIMObras'
 $log = Join-Path $work 'check-install.log'
 
 function Run-Msiexec([string]$what) {
@@ -60,17 +61,17 @@ try {
     Expect (Test-Path "$dir\$file") "$file in the folder that was chosen"
   }
   Expect (-not (Test-Path $programFiles)) 'nothing in Program Files'
-  $appPath = (Get-Item 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\bimcraft.exe').GetValue('')
+  $appPath = (Get-Item 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\bimobras.exe').GetValue('')
   Expect ($appPath -eq "$dir\bimcraft.exe") "App Paths names the chosen folder, not '$appPath'"
 
-  # No folder given this time: the upgrade has to find where BIMCraft is.
+  # No folder given this time: the upgrade has to find where BIMObras is.
   Run-Msiexec "/i `"$upgradePath`""
   Expect (Test-Path "$dir\bimcraft.exe") 'the upgrade kept the chosen folder'
-  Expect (-not (Test-Path $programFiles)) 'the upgrade did not move BIMCraft to Program Files'
+  Expect (-not (Test-Path $programFiles)) 'the upgrade did not move BIMObras to Program Files'
 
   Run-Msiexec "/x `"$upgradePath`""
   Expect (-not (Test-Path "$dir\bimcraft.exe")) 'the uninstall removed the program'
-  Expect (-not (Test-Path 'HKLM:\SOFTWARE\BIMCraft')) 'the uninstall removed the remembered folder'
+  Expect (-not (Test-Path 'HKLM:\SOFTWARE\BIMObras')) 'the uninstall removed the remembered folder'
   Write-Host "ok: installed to '$dir', kept it through an upgrade, removed it"
 } catch {
   Write-Host "msiexec log, last lines:"

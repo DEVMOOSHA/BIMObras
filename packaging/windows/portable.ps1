@@ -1,3 +1,4 @@
+# BIMObras: o zip e a pasta dentro dele levam o nome da marca (bimobras-…); as configurações vão para %APPDATA%\BIMObras.
 # The portable build: bimcraft.exe, bimcraft-cli.exe, the licences and the readme in one zip, to unzip anywhere and run, for a PC
 # whose user can't install software. Then it unzips the zip somewhere else and runs what is in it, as a user would.
 #
@@ -14,7 +15,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 $bin = (Resolve-Path $BinDir).Path
-$name = "bimcraft-$Version-windows-x64-portable"
+$name = "bimobras-$Version-windows-x64-portable"
 $work = if ($env:RUNNER_TEMP) { $env:RUNNER_TEMP } else { $env:TEMP }
 $stage = Join-Path (Join-Path $work 'portable-stage') $name
 $zip = Join-Path (Get-Location) "$name.zip"

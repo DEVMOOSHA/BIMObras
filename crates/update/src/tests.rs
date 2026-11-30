@@ -334,7 +334,8 @@ fn a_file_is_hashed_as_it_is_checked_before_it_runs() {
 /// that reach the network by HTTPS, the updater and the assistant, and those two and Co-Work's transport are dependencies of the
 /// desktop (`apps/bimcraft`, which attaches them, and `crates/ui-egui`, which draws them) and of nothing else.
 fn network_offenders(manifests: &[(String, String)]) -> Vec<String> {
-    let owners = ["crates/update/", "crates/assistant/"];
+    // BIMObras: a conta do Obras (crates/obras-conta) também fala com a rede, e só o desktop depende dela.
+    let owners = ["crates/update/", "crates/assistant/", "crates/obras-conta/"];
     let desktop = ["apps/bimcraft/", "crates/ui-egui/"];
     let depends = |text: &str, dep: &str| text.lines().any(|l| l.trim_start().starts_with(dep));
     let mut bad = Vec::new();
@@ -344,7 +345,7 @@ fn network_offenders(manifests: &[(String, String)]) -> Vec<String> {
                 bad.push(format!("{path} depends on {dep}: only the updater and the assistant reach the network"));
             }
         }
-        for dep in ["bimcraft-update", "bimcraft-assistant", "bimcraft-cowork"] {
+        for dep in ["bimcraft-update", "bimcraft-assistant", "bimcraft-cowork", "obras-conta"] {
             if depends(text, dep) && !desktop.iter().any(|d| path.starts_with(d)) {
                 bad.push(format!("{path} depends on {dep}: the core, the CLI and the MCP server never reach the network"));
             }
@@ -379,6 +380,9 @@ fn the_network_rule_catches_a_manifest_that_breaks_it() {
         m("apps/bimcraft/Cargo.toml", "bimcraft-update = { workspace = true }\nbimcraft-assistant = { workspace = true }\n"),
         m("crates/ui-egui/Cargo.toml", "bimcraft-cowork = { workspace = true }\n"),
         m("crates/core/Cargo.toml", "name = \"bimcraft-core\"\n"),
+        m("crates/obras-conta/Cargo.toml", "[dependencies]\nureq = { workspace = true }\n"),
+        m("crates/ui-egui/Cargo.toml", "obras-conta = { workspace = true }\n"),
+        m("apps/bimcraft/Cargo.toml", "obras-conta = { workspace = true }\n"),
     ];
     assert!(network_offenders(&fine).is_empty());
     for (path, text) in [
@@ -390,6 +394,8 @@ fn the_network_rule_catches_a_manifest_that_breaks_it() {
         ("apps/bimcraft-cli/Cargo.toml", "  hyper = \"1\"\n"),
         ("apps/bimcraft-cli/Cargo.toml", "bimcraft-cowork = { workspace = true }\n"),
         ("crates/core/Cargo.toml", "bimcraft-cowork = { path = \"../cowork\" }\n"),
+        ("crates/core/Cargo.toml", "obras-conta = { workspace = true }\n"),
+        ("apps/bimcraft-cli/Cargo.toml", "obras-conta = { workspace = true }\n"),
     ] {
         assert_eq!(network_offenders(&[m(path, text)]).len(), 1, "{path}: {text}");
     }

@@ -1599,8 +1599,8 @@ pub(crate) fn export_with(m: &Model, reference_rooms: bool, at: Origin, schema: 
         let person = w.add(format!("IFCPERSON($,{},$,$,$,$,$,$)", s(author)));
         let organization = w.add(format!("IFCORGANIZATION($,{},$,$,$)", s(organization)));
         let by = w.add(format!("IFCPERSONANDORGANIZATION(#{person},#{organization},$)"));
-        let maker = w.add("IFCORGANIZATION($,'BIMCraft',$,$,$)");
-        let app = w.add(format!("IFCAPPLICATION(#{maker},'{}','BIMCraft','BIMCraft')", env!("CARGO_PKG_VERSION")));
+        let maker = w.add(format!("IFCORGANIZATION($,{},$,$,$)", s(crate::brand::MAKER))); // BIMObras: metadados, não formato
+        let app = w.add(format!("IFCAPPLICATION(#{maker},'{}',{n},{n})", env!("CARGO_PKG_VERSION"), n = s(crate::brand::NAME)));
         w.owner = w.add(format!("IFCOWNERHISTORY(#{by},#{app},$,.NOCHANGE.,$,$,$,{now})"));
     }
     let origin = w.add("IFCCARTESIANPOINT((0.,0.,0.))");
@@ -3209,7 +3209,7 @@ pub(crate) fn export_with(m: &Model, reference_rooms: bool, at: Origin, schema: 
         }
     }
 
-    let app = s(&format!("BIMCraft {}", env!("CARGO_PKG_VERSION")));
+    let app = s(&crate::brand::with_version());
     format!(
         "ISO-10303-21;\nHEADER;\nFILE_DESCRIPTION(('ViewDefinition [{}]'),'2;1');\n\
          FILE_NAME({},'{}',(''),(''),{app},{app},'');\nFILE_SCHEMA(('{}'));\nENDSEC;\nDATA;\n{}ENDSEC;\nEND-ISO-10303-21;\n",

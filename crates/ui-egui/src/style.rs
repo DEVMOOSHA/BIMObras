@@ -507,10 +507,10 @@ pub enum Profile {
 impl Profile {
     pub const ALL: [Profile; 2] = [Profile::BimCraft, Profile::Rev];
 
-    /// Its name, which is its label too: a name, so never translated.
+    /// Its name, which is its label too: a name, so never translated (BIMObras: o da marca, `brand::shown()`).
     pub fn name(self) -> &'static str {
         match self {
-            Profile::BimCraft => "BIMCraft",
+            Profile::BimCraft => crate::brand::shown(),
             Profile::Rev => "Rev",
         }
     }

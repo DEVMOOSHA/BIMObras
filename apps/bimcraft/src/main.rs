@@ -1,4 +1,4 @@
-//! `bimcraft`: the BIMCraft desktop app.
+//! `bimcraft`: the BIMCraft desktop app, which this fork ships as BIMObras (`bimcraft_ui_egui::brand`).
 
 // A release build on Windows is a window, not a console program: no console opens behind it.
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
@@ -31,12 +31,12 @@ const USAGE: &str = "USAGE: bimcraft [FILE] [--sample | --highrise | --tower] [-
              pan, view, orbit, idle, screenshot, quit; `bimcraft_ui_egui::bench`), the report as JSON to --bench-out
   --version  the release
 
-It looks for a newer version when it starts (File > Check for updates at startup switches that off).
-Set BIMCRAFT_NO_UPDATE_CHECK=1 and it never makes a request.";
+BIMObras doesn't look for updates: new versions are at https://obras.eng.br.";
 
 /// What the desktop knows the app by: Wayland's app id and X11's window class, which a Linux desktop
 /// matches to the `.desktop` file of that name for the window's icon, and the macOS bundle's identifier.
-const APP_ID: &str = "io.github.ipedrax.bimcraft";
+/// BIMObras: o id da marca, `br.eng.obras.bim`.
+const APP_ID: &str = bimcraft_ui_egui::brand::APP_ID;
 
 /// The arguments without `--control PORT`, and the port it names: a number, 0 for one that is free.
 fn control_port(mut args: Vec<String>) -> Result<(Vec<String>, Option<u16>), String> {
@@ -173,7 +173,6 @@ fn main() -> ExitCode {
     session.reset(model, path);
     let mut app = BimApp::new(session);
     app.lang = language;
-    let benching = bench.is_some();
     app.bench = bench;
     // The plugin folder is read on a thread of its own: the window comes up at once, and the plugins' tabs and commands
     // are in place a frame or two later (BIMCRAFT_PLUGINS overrides the folder; empty disables them).
@@ -222,7 +221,7 @@ fn main() -> ExitCode {
     // keeps its own.
     app.own_title_bar = !cfg!(target_os = "macos");
     let mut viewport = eframe::egui::ViewportBuilder::default()
-        .with_title("BIMCraft")
+        .with_title(bimcraft_ui_egui::brand::NAME)
         .with_decorations(!app.own_title_bar || app.system_title_bar)
         .with_app_id(APP_ID)
         .with_inner_size(window.size.unwrap_or([1440.0, 900.0]))
@@ -285,7 +284,8 @@ fn main() -> ExitCode {
     let (_registration, inbox) = fmv_macos_events::Registration::install();
     // The update check runs on a thread of its own, started once the window exists: it never delays the start.
     let start = move |cc: &eframe::CreationContext| -> Result<Box<dyn eframe::App>, _> {
-        app.enable_autosave(std::env::temp_dir().join("bimcraft-autosave"), &cc.egui_ctx);
+        // BIMObras: uma pasta própria, para não recuperar o que um BIMCraft aberto ao lado salvou.
+        app.enable_autosave(std::env::temp_dir().join("bimobras-autosave"), &cc.egui_ctx);
         if let Some(project) = failed_project {
             app.inspect_recovery(project);
         }
@@ -305,16 +305,27 @@ fn main() -> ExitCode {
         if let Some(state) = cc.wgpu_render_state.as_ref() {
             app.use_graphics_card(state);
         }
+        // BIMObras: sem o atualizador do original, que procura versões nos releases do BIMCraft no GitHub, não nos do
+        // BIMObras. Com `updates` vazio a janela não procura nada e esconde o que for de atualização; as versões novas
+        // saem em https://obras.eng.br.
+        app.updates = None;
+        // BIMObras: o programa só funciona com a conta do Obras. Ela é conferida numa thread própria (`obras-conta`), e a janela
+        // fica na tela de entrada até a conta liberar. O id e o nome do programa no Obras, e a pasta das configurações para o
+        // `conta-obras.json` (o segredo vai para o cofre do sistema).
+        let pasta = bimcraft_core::favorites::default_path()
+            .and_then(|p| p.parent().map(Path::to_path_buf))
+            .unwrap_or_else(|| std::env::temp_dir().join(bimcraft_core::brand::FOLDER));
+        let ajustes = obras_conta::Ajustes {
+            app: "bimobras",
+            nome: bimcraft_ui_egui::brand::NAME,
+            versao: env!("CARGO_PKG_VERSION"),
+            build: obras_conta::build_da_compilacao(option_env!("OBRAS_BUILD")),
+            servidor: obras_conta::servidor(),
+            porta: 53743,
+            pasta,
+        };
         let ctx = cc.egui_ctx.clone();
-        // The settings sit beside the favorites, in the folder the core finds for the user's own files.
-        let prefs = bimcraft_core::favorites::default_path().map(|path| bimcraft_update::prefs::beside(&path));
-        app.updates = bimcraft_update::Updater::desktop(prefs, move || ctx.request_repaint());
-        // A benchmark asks nothing of the network.
-        if let Some(updates) = app.updates.as_mut()
-            && !benching
-        {
-            updates.check_at_startup();
-        }
+        app.conta = Some(obras_conta::EmSegundoPlano::iniciar(ajustes, Box::new(move || ctx.request_repaint())));
         // The assistant reaches the network only when the user gives it a key and sends a message (`bimcraft-assistant`).
         app.assistant.attach(std::sync::Arc::new(bimcraft_assistant::net::Ureq::new()));
         // The 3D mouse is read on a thread of its own too, which wakes the window as its cap moves.
@@ -322,7 +333,7 @@ fn main() -> ExitCode {
         app.space_mouse = bimcraft_ui_egui::spacemouse::SpaceMouse::start(move || ctx.request_repaint());
         Ok(Box::new(app))
     };
-    let run = eframe::run_native("BIMCraft", options, Box::new(start));
+    let run = eframe::run_native(bimcraft_ui_egui::brand::NAME, options, Box::new(start));
     // The warnings held back are counted in the log.
     log::logger().flush();
     match run {

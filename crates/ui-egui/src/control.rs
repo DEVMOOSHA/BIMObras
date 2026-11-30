@@ -462,7 +462,9 @@ impl BimApp {
             if abandoned.load(Ordering::SeqCst) {
                 continue;
             }
-            let result = if matches!(request, Request::Context) {
+            let result = if self.bloqueado() {
+                Err(crate::conta::BLOQUEADO.to_string()) // BIMObras: sem a conta do Obras, nada para os agentes
+            } else if matches!(request, Request::Context) {
                 self.desktop_context()
             } else {
                 self.made_in();

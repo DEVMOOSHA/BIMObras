@@ -36,7 +36,8 @@ fn agent(https_only: bool) -> Agent {
         .max_redirects(0)
         .timeout_connect(Some(Duration::from_secs(10)))
         .timeout_recv_response(Some(Duration::from_secs(15)))
-        .user_agent(format!("BIMCraft/{} (+https://github.com/IPedrax/BIMCraft)", env!("CARGO_PKG_VERSION")))
+        // BIMObras: este atualizador fica desligado no app (`app.updates = None`); se voltar, já se apresenta como o BIMObras.
+        .user_agent(format!("BIMObras/{} (+https://obras.eng.br)", env!("CARGO_PKG_VERSION")))
         .build()
         .into()
 }

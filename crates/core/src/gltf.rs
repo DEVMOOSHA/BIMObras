@@ -223,7 +223,7 @@ impl File {
         let document = json!({
             "asset": {
                 "version": "2.0",
-                "generator": concat!("BIMCraft ", env!("CARGO_PKG_VERSION")),
+                "generator": crate::brand::with_version(),
                 "extras": {"units": "metres", "up": "+Y, BIMCraft's +Z", "source": "the default 3D view"},
             },
             "scene": 0,
