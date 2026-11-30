@@ -1297,6 +1297,7 @@ pub struct BimApp {
     pub(crate) obras: obras::Estado,
     /// BIMObras: os outros projetos abertos, cada um na sua aba, e os agentes ligados (da janela, não do projeto).
     pub(crate) projetos: projetos::Abas,
+    pub(crate) agentes: agentes::Agentes,
     /// The Assistant palette's: the user's provider, model and key, and the chat, which the desktop app gives a network (`assistant::State::attach`): a window starts without one.
     pub assistant: assistant::State,
     /// The 3D mouse's reader, which the desktop app attaches: a window starts without one, so a test never opens a device.
@@ -2227,6 +2228,7 @@ impl BimApp {
             conta: None,
             obras: obras::Estado::default(),
             projetos: projetos::Abas::default(),
+            agentes: agentes::Agentes::default(),
             assistant: assistant::State::default(),
             space_mouse: None,
             revit: None,
@@ -4680,7 +4682,7 @@ impl BimApp {
         fresh.plugin_tabs = fresh.plugins.tabs();
         // A new window starts with no plugin palettes, but this one keeps them: they are the user's folder, as the tabs are.
         crate::dock::set_plugin_palettes(&fresh.plugins.panels());
-        fresh.projetos = std::mem::take(&mut self.projetos); // BIMObras
+        (fresh.projetos, fresh.agentes) = (std::mem::take(&mut self.projetos), std::mem::take(&mut self.agentes)); // BIMObras
     }
 
     /// What the system asked for, as File > Open and closing the window do it: a file opened in turn
@@ -8108,6 +8110,7 @@ impl eframe::App for BimApp {
 
 // BIMObras: a marca (`brand.rs`), a conta do Obras (`conta.rs`), o menu Obras (`obras.rs`), as abas de projeto (`projetos.rs`)
 // e os agentes (`agentes.rs`). Declaradas no fim, para não mudar as linhas que os catálogos de tradução citam.
+mod agentes;
 pub mod brand;
 mod conta;
 mod obras;

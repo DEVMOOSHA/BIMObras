@@ -267,6 +267,7 @@ impl BimApp {
                 }
             }
         }
+        self.agentes.projeto_fechado(antes);
     }
 
     /// O × de uma aba: uma guardada sem alterações fecha na hora; as outras vêm para a frente e perguntam se salva.
@@ -275,6 +276,7 @@ impl BimApp {
             let sujo = self.projetos.guardado_mut(numero).is_some_and(|a| a.tem_alteracoes());
             if !sujo {
                 self.projetos.abas.retain(|a| a.numero != numero);
+                self.agentes.projeto_fechado(numero);
                 return;
             }
             if let Err(why) = self.mostrar_projeto(numero) {

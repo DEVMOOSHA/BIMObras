@@ -104,7 +104,7 @@ fn travada_a_janela_recusa_os_agentes_do_canal_de_controle() {
         params: json!({"points": [[0, 7000], [5000, 7000]]}),
         read_only: false,
     };
-    tx.send(crate::control::Asked { request: parede, reply: resposta, abandoned: Arc::new(AtomicBool::new(false)) }).unwrap();
+    tx.send(crate::control::Asked { request: parede, reply: resposta, abandoned: Arc::new(AtomicBool::new(false)), cliente: 0 }).unwrap();
     h.step();
     let disse = ouvida.try_recv().unwrap();
     assert!(disse.contains(crate::conta::BLOQUEADO), "{disse}");

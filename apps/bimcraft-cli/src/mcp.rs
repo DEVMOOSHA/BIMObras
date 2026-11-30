@@ -46,6 +46,11 @@ and save it to a new file (.ifc, .pdf of its sheets, .png, a copy), but every co
 undo history, replace it or write over its file is refused. Of the user's PyAddins you may list and read the scripts and buttons, \
 never save, delete or run one, nor change a button.";
 
+/// What a window that has no project tabs says to New and Open: its project is the user's.
+const REPLACES_THE_USERS: &str = "that would replace the project the window has open, which is the user's: an agent never starts \
+     or opens a project in a window; the user does, with File > New and File > Open (or run `bimcraft-cli mcp` without \
+     --connect for a project of the agent's own)";
+
 /// Where the tools run: on a session of the server's own, or on a window's.
 // One for the server's whole life: the session's size costs nothing to keep in place.
 #[allow(clippy::large_enum_variant)]
@@ -89,10 +94,15 @@ impl Backend {
     fn own(&mut self) -> Result<&mut Session, String> {
         match self {
             Backend::Own(s) => Ok(s),
-            Backend::Window(_) => Err("that would replace the project the window has open, which is the user's: an agent never starts \
-                 or opens a project in a window; the user does, with File > New and File > Open (or run `bimcraft-cli mcp` without \
-                 --connect for a project of the agent's own)"
-                .into()),
+            Backend::Window(_) => Err(REPLACES_THE_USERS.into()),
+        }
+    }
+
+    /// BIMObras: the window the tools run on, if they run on one (`projetos.rs`).
+    fn window(&mut self) -> Option<&mut Window> {
+        match self {
+            Backend::Own(_) => None,
+            Backend::Window(w) => Some(w),
         }
     }
 
@@ -123,6 +133,7 @@ impl crate::pyaddins::Target for Backend {
                 Request::Script { text, atomic, dry_run, .. } => {
                     w.ask(json!({"op": "script", "text": text, "atomic": atomic, "dry_run": dry_run}))
                 }
+                Request::Projetos(_) => Err(bimcraft_core::sessoes::SO_NA_JANELA.into()),
             }),
         }
     }
@@ -172,6 +183,7 @@ fn tools() -> Value {
     let mut all = core_tools();
     if let Some(a) = all.as_array_mut() {
         a.extend(crate::pyaddins::tools());
+        a.extend(crate::projetos::tools().as_array().cloned().unwrap_or_default()); // BIMObras
     }
     all
 }
@@ -202,9 +214,9 @@ fn core_tools() -> Value {
          "inputSchema": {"type": "object", "properties": {"name": {"type": "string"}, "category": {"type": "string"}, "categories": {"type": "array", "items": {"type": "string"}}, "fields": {"type": "array"}, "filters": {"type": "array"}, "sort": {"type": "array"}, "grouped": {"type": "boolean"}}}},
         {"name": "render", "description": "Look at the model as a PNG: a level's floor plan (walls and columns with poché, doors with swings, windows, stairs, ramps and railings, roofs, room tags with areas, grids, dimensions, door and window tags), or with ceiling true its reflected ceiling plan, a section or elevation by name (the cut in poché, what's beyond, levels and grids), a sheet by number (its title block, unless it has none, and the views on it), or with view \"{3D}\" the 3D view, seen from azimuth degrees round from east (counter-clockwise) and elevation degrees up; by default from the south-east, 30° up. With `family`, that family alone instead of the model: its `type` (the first by default) in a model of its own — in a wall `wall_thickness` mm thick (200) if it's a door's or a window's, on a floor of its own footprint if it isn't — mode \"3d\" (default), \"plan\" (what its symbols draw) or \"elevation\" (front-on); the project is touched by none of it and keeps no elements and no undo steps from it. `path` writes a .png there instead of sending it back.",
          "inputSchema": {"type": "object", "properties": {"view": {"type": ["string", "integer"]}, "family": {"type": "string"}, "type": {"type": "string"}, "mode": {"type": "string", "enum": ["3d", "plan", "elevation"]}, "wall_thickness": {"type": "number"}, "ceiling": {"type": "boolean"}, "width": {"type": "integer"}, "height": {"type": "integer"}, "azimuth": {"type": "number"}, "elevation": {"type": "number"}, "path": {"type": "string"}}}},
-        {"name": "new_model", "description": "Start an empty project with Level 1 and Level 2.",
+        {"name": "new_model", "description": "Start an empty project with Level 1 and Level 2. With mcp --connect, in a new tab of the window, behind the user's: this session works on it from then on (list_projects gives its number).",
          "inputSchema": {"type": "object", "properties": {"name": {"type": "string"}}}},
-        {"name": "open", "description": "Open a .bimc project (or an earlier .bimcraft one; a .bimt template opens as a new project with no file, so save needs a path), import a Revit .rvt file (read directly, no Revit needed: its levels, walls, floors, ceilings, doors and windows, columns, rooms and flat roofs come in, and the reply lists what was left out and why), or import an .ifc file (IFC2x3 or IFC4, from Revit or any BIM tool): its storeys, straight and curved walls with their doors and windows, floors (level or sloped) and ceilings, with their holes, rooms, columns, grids, stairs and ramps of straight runs with landings, railings, shafts and roofs (flat, sloping all round over any footprint with gable ends, courtyards and openings, or one profile swept across) come in measured from their geometry; the reply lists what was left out and why.",
+        {"name": "open", "description": "Open a .bimc project (or an earlier .bimcraft one; a .bimt template opens as a new project with no file, so save needs a path), import a Revit .rvt file (read directly, no Revit needed: its levels, walls, floors, ceilings, doors and windows, columns, rooms and flat roofs come in, and the reply lists what was left out and why), or import an .ifc file (IFC2x3 or IFC4, from Revit or any BIM tool): its storeys, straight and curved walls with their doors and windows, floors (level or sloped) and ceilings, with their holes, rooms, columns, grids, stairs and ramps of straight runs with landings, railings, shafts and roofs (flat, sloping all round over any footprint with gable ends, courtyards and openings, or one profile swept across) come in measured from their geometry; the reply lists what was left out and why. With mcp --connect, a .bimc or .ifc opens in a new tab of the window, behind the user's, and this session works on it from then on (a Revit file is the user's to open, in the window).",
          "inputSchema": {"type": "object", "properties": {"path": {"type": "string"}}, "required": ["path"]}},
         {"name": "save", "description": "Save to .bimc (the project; .bimt a template, the project keeping its own file), or export by extension: .ifc (IFC4 for other BIM tools), .glb (the default 3D view's scene as glTF 2.0, for Blender and viewers: metres, y up, a node for each element named by its id), .svg or .png (the lowest level's plan), .pdf (every sheet, a page each).",
          "inputSchema": {"type": "object", "properties": {"path": {"type": "string"}}}}
@@ -309,10 +321,12 @@ impl Server {
                 let version = if SUPPORTED.contains(&asked) { asked } else { PROTOCOL_VERSION };
                 let mut instructions = match self.backend {
                     Backend::Own(_) => INSTRUCTIONS.to_string(),
-                    Backend::Window(_) => format!(
-                        "{INSTRUCTIONS} You are attached to the window the user has open: what you make is in their project, to see and to undo. new_model and open are not available; the user starts and opens projects in the window. Use desktop_context to read their current selection and active view; request it again after they select or navigate."
-                    ),
+                    // BIMObras: the window has several projects, one per tab, and this server is a session of its own on one.
+                    Backend::Window(_) => format!("{INSTRUCTIONS}{}", crate::projetos::INSTRUCOES),
                 };
+                if let Some(w) = self.backend.window() {
+                    crate::projetos::apresentar(w, params);
+                }
                 if self.reads_only() {
                     instructions.push_str(READ_ONLY_NOTE);
                 }
@@ -353,6 +367,12 @@ impl Server {
         }
         let read_only = self.read_only_how();
         let b = &mut self.backend;
+        if let Some(result) = crate::projetos::call(name, &args, b.window(), REPLACES_THE_USERS) {
+            return Ok(match result {
+                Ok(v) => text(&v),
+                Err(e) => tool_error(&e),
+            });
+        }
         if let Some(result) = crate::pyaddins::call(name, &args, self.pyaddins.as_ref(), b, read_only) {
             return Ok(match result {
                 Ok(v) => text(&v),

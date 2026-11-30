@@ -20,7 +20,7 @@ use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
-use bimcraft_core::bridge::{self, Access, Entry, Error, MAX_LINE, Request};
+use bimcraft_core::bridge::{self, Entry, Error, MAX_LINE, Request};
 use bimcraft_core::ids::Guid;
 use bimcraft_i18n::msg;
 use egui::{Context, RichText, Ui, vec2};
@@ -66,6 +66,8 @@ pub(crate) struct Asked {
     pub(crate) request: Request,
     pub(crate) reply: Sender<String>,
     pub(crate) abandoned: Arc<AtomicBool>,
+    /// BIMObras: the connection that asked, by its number: each is an agent's session, on a project of its own (`agentes.rs`).
+    pub(crate) cliente: u64,
 }
 
 /// What the threads of a port share with it: whether it is closing, and the agents connected.
@@ -96,6 +98,20 @@ impl Shared {
 
     fn connected(&self) -> usize {
         self.agents.lock().map_or(0, |a| a.len())
+    }
+
+    /// BIMObras: the numbers of the connections there are now.
+    fn numbers(&self) -> Vec<u64> {
+        self.agents.lock().map_or_else(|_| Vec::new(), |a| a.iter().map(|(n, _)| *n).collect())
+    }
+
+    /// BIMObras: hangs up on connection `id`.
+    fn hang_up(&self, id: u64) {
+        if let Ok(agents) = self.agents.lock() {
+            for (_, stream) in agents.iter().filter(|(n, _)| *n == id) {
+                let _ = stream.shutdown(Shutdown::Both);
+            }
+        }
     }
 }
 
@@ -171,6 +187,17 @@ impl Control {
     /// How many agents are connected: those that have said a request with the token and not hung up.
     pub fn agents(&self) -> usize {
         self.shared.connected()
+    }
+
+    /// BIMObras: the numbers of the agents connected now, as their requests carry them (`Asked::cliente`); none for a test's
+    /// detached control, which has no connections to count.
+    pub(crate) fn ligados(&self) -> Option<Vec<u64>> {
+        self.listening.then(|| self.shared.numbers())
+    }
+
+    /// BIMObras: hangs up on the agent `id` (the Agents panel's Disconnect).
+    pub(crate) fn desligar(&self, id: u64) {
+        self.shared.hang_up(id);
     }
 }
 
@@ -282,7 +309,7 @@ fn serve(
                 }
                 let (reply, answer) = channel();
                 let abandoned = Arc::new(AtomicBool::new(false));
-                if tx.send(Asked { request, reply, abandoned: Arc::clone(&abandoned) }).is_err() {
+                if tx.send(Asked { request, reply, abandoned: Arc::clone(&abandoned), cliente: id.unwrap_or_default() }).is_err() {
                     // The window has gone.
                     return Ok(());
                 }
@@ -410,7 +437,7 @@ impl BimApp {
     }
 
     /// A fresh desktop snapshot, read on the UI thread rather than cached in the bridge or the model.
-    fn desktop_context(&self) -> Result<Value, String> {
+    pub(crate) fn desktop_context(&self) -> Result<Value, String> {
         let m = &self.session.model;
         if m.uid != self.project {
             return Err("desktop context is not ready: the window is switching projects; retry the request".into());
@@ -458,25 +485,11 @@ impl BimApp {
         }
         let asked: Vec<Asked> = std::iter::from_fn(|| control.asked.try_recv().ok()).take(PER_FRAME).collect();
         let more = asked.len() == PER_FRAME;
-        for Asked { request, reply, abandoned } in asked {
-            if abandoned.load(Ordering::SeqCst) {
-                continue;
-            }
-            let result = if self.bloqueado() {
-                Err(crate::conta::BLOQUEADO.to_string()) // BIMObras: sem a conta do Obras, nada para os agentes
-            } else if matches!(request, Request::Context) {
-                self.desktop_context()
-            } else {
-                self.made_in();
-                let access = if self.agents.edit { Access::Edit } else { Access::Read };
-                let result = bridge::run(&mut self.session, &request, access);
-                // The core renames and drops the option with its set.
-                self.active_option = self.session.option.clone();
-                result
-            };
-            let _ = reply.send(bridge::reply(result));
-            ctx.request_repaint();
-        }
+        // BIMObras: each agent works on a project of its own, one request at a time on each project, and the user may pause it
+        // (`agentes.rs`): what comes waits its turn there.
+        let ligados = control.ligados();
+        self.agentes.chegaram(asked, ligados.as_deref());
+        self.atender_fila(ctx);
         if more {
             ctx.request_repaint();
         }

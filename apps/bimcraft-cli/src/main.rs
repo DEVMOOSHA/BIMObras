@@ -3,6 +3,7 @@
 //! ele diz à pessoa e aos agentes leva o nome BIMObras (`bimcraft_core::brand::para_exibir`).
 
 mod mcp;
+mod projetos; // BIMObras: vários projetos na janela, uma sessão por agente
 mod pyaddins;
 mod revit;
 mod window;

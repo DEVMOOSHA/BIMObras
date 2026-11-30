@@ -73,6 +73,8 @@ pub enum Request {
     },
     /// The command catalog, with the session's plugin commands.
     Catalog,
+    /// BIMObras: the window's open projects and the agent's session (`crate::sessoes`); only a window answers.
+    Projetos(crate::sessoes::Pedido),
 }
 
 /// Why a request line was not taken.
@@ -138,7 +140,10 @@ pub fn parse(line: &str, token: &str) -> Result<Request, Error> {
             };
             Ok(Request::Script { text: text.to_string(), atomic, dry_run, read_only })
         }
-        Some(other) => Err(Error::Request(format!("unknown op `{other}`: hello, execute, script, catalog or context"))),
+        Some(other) => match crate::sessoes::Pedido::ler(other, o) {
+            Some(pedido) => pedido.map(Request::Projetos).map_err(Error::Request),
+            None => Err(Error::Request(format!("unknown op `{other}`: hello, execute, script, catalog or context"))),
+        },
         None => Err(bad("a request has an `op`")),
     }
 }
@@ -173,6 +178,7 @@ pub fn run(session: &mut Session, request: &Request, access: Access) -> Result<V
 fn answer(session: &mut Session, request: &Request, access: Access) -> Result<Value, String> {
     match request {
         Request::Context => Err(NO_CONTEXT.into()),
+        Request::Projetos(_) => Err(crate::sessoes::SO_NA_JANELA.into()),
         Request::Hello => Ok(json!({
             "app": "bimcraft",
             "version": env!("CARGO_PKG_VERSION"),

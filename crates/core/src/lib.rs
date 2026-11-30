@@ -287,6 +287,7 @@ pub mod schedule;
 #[cfg(test)]
 mod section_box_tests;
 pub mod selection;
+pub mod sessoes; // BIMObras: os projetos abertos numa janela e as sessões dos agentes
 #[cfg(test)]
 mod shape_tests;
 pub mod shared;
