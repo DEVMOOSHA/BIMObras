@@ -323,6 +323,46 @@ mod testes {
     }
 
     #[test]
+    fn uma_viga_armada_da_o_aco_por_bitola_na_estrutura() {
+        // Uma viga 200 × 500 de 6 m: 3 ø16 embaixo e 2 ø12,5 em cima (CA-50), estribos ø5 a cada 15 cm (CA-60).
+        let mut s = Session::new();
+        let viga = s.execute("beam", &json!({"points": [[0, 0], [6000, 0]]})).unwrap()["ids"][0].clone();
+        let armar = json!({
+            "host": viga, "cover": 25, "grade": "CA-50", "grade_stirrup": "CA-60",
+            "bottom": {"count": 3, "diameter": 16}, "top": {"count": 2, "diameter": 12.5},
+            "stirrup": {"diameter": 5, "spacing": 150},
+        });
+        s.execute("reinforce", &armar).unwrap();
+        let q = s.execute("quantities", &json!({})).unwrap();
+        let a = s.execute("steel_list", &json!({})).unwrap();
+        let l = linhas(&s.model, "Viga", &q, &a);
+        let aco: Vec<&Linha> = l.iter().filter(|x| x.servico.starts_with("Armadura")).collect();
+        let servicos: Vec<&str> = aco.iter().map(|x| x.servico.as_str()).collect();
+        assert_eq!(servicos.len(), 3, "{servicos:?}");
+        for esperado in ["Armadura CA-50 ø 16,0 mm", "Armadura CA-50 ø 12,5 mm", "Armadura CA-60 ø 5,0 mm"] {
+            assert!(servicos.contains(&esperado), "{esperado} em {servicos:?}");
+        }
+        for x in &aco {
+            assert_eq!((x.unidade.as_str(), x.area.as_str()), ("kg", "Estrutura"), "{x:?}");
+            assert!(x.quantidade > 0.0, "{x:?}");
+        }
+        // Cada bitola pesa o que a lista de aço do modelo diz, e o todo fecha com ela.
+        let total: f64 = aco.iter().map(|x| x.quantidade).sum();
+        let lista = a["totals"]["weight_kg"].as_f64().unwrap();
+        assert!((total - lista).abs() < 0.01 * aco.len() as f64, "{total} × {lista}");
+        // 3 barras de 16 mm de 5,95 m pesam 3 × 5,95 × 1,578 ≈ 28,2 kg (a massa nominal da NBR 7480).
+        let ø16 = aco.iter().find(|x| x.servico.contains("16,0")).unwrap();
+        assert!((ø16.quantidade - 28.2).abs() < 0.5, "{ø16:?}");
+        assert!(ø16.onde.contains("3 barras"), "{ø16:?}");
+        // E o concreto e a forma da viga, na Estrutura.
+        assert!(
+            l.iter().any(|x| x.servico == "Concreto estrutural — vigas" && x.unidade == "m³" && (x.quantidade - 0.6).abs() < 0.01),
+            "{l:#?}"
+        );
+        assert!(l.iter().any(|x| x.servico == "Forma — vigas" && x.unidade == "m²"), "{l:#?}");
+    }
+
+    #[test]
     fn a_armadura_sai_por_categoria_e_bitola() {
         let s = Session::new();
         let aco = json!({"summary": [{"grade": "CA-50", "diameter": 10.0, "count": 12, "weight_kg": 37.04}]});
