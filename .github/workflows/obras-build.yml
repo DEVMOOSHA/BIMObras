@@ -238,6 +238,10 @@ jobs:
           packaging/macos/package.sh --arch aarch64
           mkdir -p saida
           cp dist/release/bimobras-*-macos-aarch64.dmg saida/BIMObras-Mac.dmg
+          # O DMG leva o bimcraft-cli dentro do app (o caminho que docs/obras/agentes.md manda pôr no Claude).
+          hdiutil attach saida/BIMObras-Mac.dmg -nobrowse -readonly -mountpoint /tmp/bimobras-dmg
+          /tmp/bimobras-dmg/BIMObras.app/Contents/MacOS/bimcraft-cli --version
+          hdiutil detach /tmp/bimobras-dmg || hdiutil detach -force /tmp/bimobras-dmg
 
       - name: Mac – apagar o chaveiro temporário
         if: always() && matrix.nome == 'Mac'
@@ -267,6 +271,8 @@ jobs:
           echo "$disse"
           case "$disse" in BIMObras*) ;; *) echo "o AppImage não disse BIMObras: $disse"; exit 1 ;; esac
           "$teste/squashfs-root/usr/bin/bimcraft-cli" --version
+          # O agente chama o bimcraft-cli pelo próprio AppImage (docs/obras/agentes.md).
+          "$teste/squashfs-root/AppRun" cli --version | grep -q "bimcraft-cli .*(BIMObras)"
           ls "$teste/squashfs-root/br.eng.obras.bim.desktop" "$teste/squashfs-root/usr/share/doc/bimcraft/NOTICE"
 
       # ---- os três -------------------------------------------------------------------------------------------------------

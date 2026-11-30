@@ -440,6 +440,8 @@ enum Pending {
     Close,
     /// Close, so the installer can replace the program, and start it again updated.
     Update,
+    /// BIMObras: close the front project's tab (`projetos.rs`).
+    FecharAba,
 }
 
 /// What the system asks of the app from outside its window. macOS sends a file Finder, the Dock or
@@ -1293,6 +1295,9 @@ pub struct BimApp {
     pub conta: Option<obras_conta::EmSegundoPlano>,
     /// BIMObras: o menu Obras (`obras.rs`): o diálogo aberto e as respostas do Obras.
     pub(crate) obras: obras::Estado,
+    /// BIMObras: os outros projetos abertos, cada um na sua aba, e os agentes ligados (da janela, não do projeto).
+    pub(crate) projetos: projetos::Abas,
+    pub(crate) agentes: agentes::Agentes,
     /// The Assistant palette's: the user's provider, model and key, and the chat, which the desktop app gives a network (`assistant::State::attach`): a window starts without one.
     pub assistant: assistant::State,
     /// The 3D mouse's reader, which the desktop app attaches: a window starts without one, so a test never opens a device.
@@ -2222,6 +2227,8 @@ impl BimApp {
             updates: None,
             conta: None,
             obras: obras::Estado::default(),
+            projetos: projetos::Abas::default(),
+            agentes: agentes::Agentes::default(),
             assistant: assistant::State::default(),
             space_mouse: None,
             revit: None,
@@ -2592,6 +2599,7 @@ impl BimApp {
             ctx.send_viewport_cmd(ViewportCommand::Title(title.clone()));
             self.title = title;
         }
+        self.fechar_janela_pergunta_das_abas(&ctx); // BIMObras: a tab behind with unsaved changes comes to be asked about
         let documents = self.families.iter().any(|d| d.ed.as_ref().is_some_and(editor::FamilyEditor::unsaved));
         // A host whose guests are in is asked first: closing ends the session for them.
         let others_in = matches!(&self.cowork, Some(cowork::Live::Host(h)) if !h.people().is_empty());
@@ -2660,6 +2668,10 @@ impl BimApp {
         }
         if self.has_swap_banner() {
             Panel::top("swap").frame(Frame::NONE).show_separator_line(false).show(ui, |ui| self.swap_banner(ui));
+        }
+        if self.projetos.quantos() > 1 {
+            let card = style::card([true, true, true, true]).inner_margin(Margin::symmetric(6, 2));
+            Panel::top("projetos").frame(card).show_separator_line(false).show(ui, |ui| self.faixa_de_projetos(ui)); // BIMObras
         }
         let status = style::card([true, true, false, true]).inner_margin(Margin::symmetric(10, 2));
         Panel::bottom("status").frame(status).show_separator_line(false).show(ui, |ui| self.status_bar(ui));
@@ -4606,6 +4618,13 @@ impl BimApp {
     /// window is set up.
     fn reopened(&mut self) {
         let mut fresh = BimApp::new(std::mem::take(&mut self.session));
+        self.hand_window_to(&mut fresh);
+        *self = fresh;
+    }
+
+    /// What is the window's and not the project's, moved to `fresh`: after New and Open, and (BIMObras) when another project's
+    /// tab comes to the front (`projetos.rs`).
+    pub(crate) fn hand_window_to(&mut self, fresh: &mut BimApp) {
         fresh.status = std::mem::take(&mut self.status);
         fresh.os_events = self.os_events.take();
         (fresh.own_title_bar, fresh.system_title_bar) = (self.own_title_bar, self.system_title_bar);
@@ -4663,7 +4682,7 @@ impl BimApp {
         fresh.plugin_tabs = fresh.plugins.tabs();
         // A new window starts with no plugin palettes, but this one keeps them: they are the user's folder, as the tabs are.
         crate::dock::set_plugin_palettes(&fresh.plugins.panels());
-        *self = fresh;
+        (fresh.projetos, fresh.agentes) = (std::mem::take(&mut self.projetos), std::mem::take(&mut self.agentes)); // BIMObras
     }
 
     /// What the system asked for, as File > Open and closing the window do it: a file opened in turn
@@ -4702,6 +4721,10 @@ impl BimApp {
 
     /// Do `p` now, or first ask about unsaved changes.
     fn guard(&mut self, p: Pending, ctx: &Context) {
+        // BIMObras: what opens in a tab of its own closes nothing, so there is nothing to ask (`projetos.rs`).
+        if self.abre_em_aba_nova(&p) {
+            return self.proceed(p, ctx);
+        }
         // The family documents first, each asked about while it has unsaved changes; then the project.
         if !self.families.is_empty() {
             self.pending_after_documents(p);
@@ -4711,6 +4734,7 @@ impl BimApp {
     }
 
     fn proceed(&mut self, p: Pending, ctx: &Context) {
+        let Some(p) = self.abrir_em_aba(p, ctx) else { return }; // BIMObras: in a tab of its own (`projetos.rs`)
         match p {
             Pending::Recover(backup) => self.recover_backup(backup),
             Pending::New => {
@@ -4736,7 +4760,12 @@ impl BimApp {
                     app.open_path(&path);
                 });
             }
+            Pending::FecharAba => self.fechar_projeto_da_frente(None),
             Pending::Close => {
+                // BIMObras: a tab behind with unsaved changes is asked about too, before the window closes.
+                if self.sair_pergunta_das_abas(ctx) {
+                    return;
+                }
                 self.retire_autosave();
                 self.closing = true;
                 ctx.send_viewport_cmd(ViewportCommand::Close);
@@ -8079,8 +8108,10 @@ impl eframe::App for BimApp {
     }
 }
 
-// BIMObras: a marca (`brand.rs`) e a conta do Obras (`conta.rs`). Declaradas no fim, para não mudar as linhas que os catálogos de
-// tradução citam.
+// BIMObras: a marca (`brand.rs`), a conta do Obras (`conta.rs`), o menu Obras (`obras.rs`), as abas de projeto (`projetos.rs`)
+// e os agentes (`agentes.rs`). Declaradas no fim, para não mudar as linhas que os catálogos de tradução citam.
+mod agentes;
 pub mod brand;
 mod conta;
 mod obras;
+mod projetos;

@@ -108,6 +108,9 @@ echo "==> assembling $APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 # The executable and the icon carry the name Finder shows (CFBundleExecutable, CFBundleIconFile).
 cp "$WORK/bin/bimcraft" "$APP/Contents/MacOS/$NAME"
+# BIMObras: o da linha de comando vai junto, dentro do app, para o agente achar onde o BIMObras está instalado
+# (/Applications/BIMObras.app/Contents/MacOS/bimcraft-cli mcp --connect, docs/obras/agentes.md).
+cp "$WORK/bin/bimcraft-cli" "$APP/Contents/MacOS/bimcraft-cli"
 cp "$ROOT/assets/app-icon/bimcraft.icns" "$APP/Contents/Resources/$NAME.icns"
 # The licences, the notice and the fonts' OFL, sealed with the bundle's signature (it is signed below).
 copy_docs "$APP/Contents/Resources"
@@ -116,7 +119,8 @@ sed -e "s/@VERSION@/$VERSION/g" -e "s/@SHORT_VERSION@/$SHORT_VERSION/g" -e "s/@B
 plutil -lint "$APP/Contents/Info.plist"
 printf 'APPL????' >"$APP/Contents/PkgInfo"
 
-# Inside out: the executable, then the bundle (no --deep on the bundle's own signature).
+# Inside out: the executables, then the bundle (no --deep on the bundle's own signature).
+sign --options runtime "$APP/Contents/MacOS/bimcraft-cli"
 sign --options runtime --entitlements "$HERE/entitlements.plist" "$APP/Contents/MacOS/$NAME"
 sign --options runtime --entitlements "$HERE/entitlements.plist" "$APP"
 codesign --verify --strict --deep --verbose=2 "$APP"
@@ -184,5 +188,6 @@ if [ "$NOTARIZE" = 1 ]; then notarize "$CLI_ZIP"; fi
 
 "$WORK/bin/bimcraft-cli" --version
 "$APP/Contents/MacOS/$NAME" --version
+"$APP/Contents/MacOS/bimcraft-cli" --version
 echo "==> done"
 ls -lh "$DMG" "$CLI_ZIP"

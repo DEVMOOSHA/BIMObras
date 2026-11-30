@@ -115,7 +115,18 @@ if has appimage; then
   APPDIR="$WORK/BIMObras.AppDir"
   # The docs stay: the licences, the notice and the fonts' OFL go with every copy of the executable that holds the fonts.
   cp -R "$STAGE" "$APPDIR"
-  ln -s usr/bin/bimcraft "$APPDIR/AppRun"
+  # BIMObras: `BIMObras-Linux.AppImage cli …` roda o bimcraft-cli de dentro (o agente: `… cli mcp --connect`,
+  # docs/obras/agentes.md); sem `cli`, o programa, como antes.
+  cat >"$APPDIR/AppRun" <<'APPRUN'
+#!/bin/sh
+HERE="$(dirname "$(readlink -f "$0")")"
+if [ "${1:-}" = cli ]; then
+  shift
+  exec "$HERE/usr/bin/bimcraft-cli" "$@"
+fi
+exec "$HERE/usr/bin/bimcraft" "$@"
+APPRUN
+  chmod +x "$APPDIR/AppRun"
   cp "$HERE/$APP_ID.desktop" "$APPDIR/$APP_ID.desktop"
   cp "$ROOT/assets/app-icon/hicolor/256x256/apps/$APP_ID.png" "$APPDIR/$APP_ID.png"
   ln -s "$APP_ID.png" "$APPDIR/.DirIcon"

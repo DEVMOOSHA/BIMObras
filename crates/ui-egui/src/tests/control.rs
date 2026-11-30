@@ -221,8 +221,9 @@ fn a_request_whose_agent_has_given_up_is_not_done_and_the_next_one_is() {
     let before = walls(&h).len();
     let (gave_up, never) = channel();
     let (waiting, answer) = channel();
-    tx.send(crate::control::Asked { request: wall(7000), reply: gave_up, abandoned: Arc::new(AtomicBool::new(true)) }).unwrap();
-    tx.send(crate::control::Asked { request: wall(8000), reply: waiting, abandoned: Arc::new(AtomicBool::new(false)) }).unwrap();
+    tx.send(crate::control::Asked { request: wall(7000), reply: gave_up, abandoned: Arc::new(AtomicBool::new(true)), cliente: 0 }).unwrap();
+    tx.send(crate::control::Asked { request: wall(8000), reply: waiting, abandoned: Arc::new(AtomicBool::new(false)), cliente: 0 })
+        .unwrap();
     h.step();
     assert_eq!(walls(&h).len(), before + 1, "only the wall somebody was waiting for");
     assert!(answer.try_recv().unwrap().contains("\"ok\""));
@@ -474,8 +475,13 @@ fn desktop_context_waits_for_model_replacement_and_omits_deleted_elements_before
     h.state_mut().use_control(control);
     h.state_mut().session.execute("delete", &json!({"ids": [selected]})).unwrap();
     let (reply, answer) = channel();
-    tx.send(crate::control::Asked { request: bimcraft_core::bridge::Request::Context, reply, abandoned: Arc::new(AtomicBool::new(false)) })
-        .unwrap();
+    tx.send(crate::control::Asked {
+        request: bimcraft_core::bridge::Request::Context,
+        reply,
+        abandoned: Arc::new(AtomicBool::new(false)),
+        cliente: 0,
+    })
+    .unwrap();
     h.step();
     let reply: Value = serde_json::from_str(&answer.recv().unwrap()).unwrap();
     assert_eq!(reply["ok"]["selection"], json!([]));
@@ -484,14 +490,24 @@ fn desktop_context_waits_for_model_replacement_and_omits_deleted_elements_before
     assert!(!h.state().selection.is_empty());
     h.state_mut().session.execute("new", &json!({"name": "Fresh"})).unwrap();
     let (reply, answer) = channel();
-    tx.send(crate::control::Asked { request: bimcraft_core::bridge::Request::Context, reply, abandoned: Arc::new(AtomicBool::new(false)) })
-        .unwrap();
+    tx.send(crate::control::Asked {
+        request: bimcraft_core::bridge::Request::Context,
+        reply,
+        abandoned: Arc::new(AtomicBool::new(false)),
+        cliente: 0,
+    })
+    .unwrap();
     h.step();
     let reply: Value = serde_json::from_str(&answer.recv().unwrap()).unwrap();
     assert!(reply["error"].as_str().unwrap().contains("switching projects"));
     let (reply, answer) = channel();
-    tx.send(crate::control::Asked { request: bimcraft_core::bridge::Request::Context, reply, abandoned: Arc::new(AtomicBool::new(false)) })
-        .unwrap();
+    tx.send(crate::control::Asked {
+        request: bimcraft_core::bridge::Request::Context,
+        reply,
+        abandoned: Arc::new(AtomicBool::new(false)),
+        cliente: 0,
+    })
+    .unwrap();
     h.step();
     let reply: Value = serde_json::from_str(&answer.recv().unwrap()).unwrap();
     assert_eq!(reply["ok"]["project"], "Fresh");

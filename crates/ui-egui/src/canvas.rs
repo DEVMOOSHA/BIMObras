@@ -2838,6 +2838,7 @@ impl BimApp {
         self.underlay_pick(ui, &response, &p, rect, &view, key, Some(level));
         let kind = if up { "ceiling" } else { "plan" };
         crate::cowork::paint_plan(&p, &self.cowork, &self.cowork_seen, &model, (kind, key), rect, &view, (&d.drawing, d.place));
+        crate::agentes::pintar_planta(&p, &self.agentes, self.projetos.frente(), &d.drawing, d.place); // BIMObras
         // A curtain wall selected shows by its outline, and the part Tab has picked, and the one it would go to, on it.
         if self.curtain_part.is_none() {
             for w in self.selection.iter().filter_map(|id| model.wall(*id).filter(|_| crate::curtain::is_curtain(&model, *id))) {

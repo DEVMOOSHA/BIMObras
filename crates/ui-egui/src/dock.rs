@@ -36,6 +36,8 @@ pub enum Palette {
     Assistant,
     /// PyAddins > Player: the user's Python scripts, each to run with a form of its inputs.
     Scripts,
+    /// BIMObras: the agents connected to the window, what each is doing and has done (`agentes.rs`).
+    Agentes,
     /// A palette a plugin declared, by its place in [`plugin_palettes`]. The registry is the plugins' and is rebuilt
     /// when they are read: the index is stable within a session, and the settings file keeps the name alone.
     Plugin(usize),
@@ -143,20 +145,20 @@ impl Palette {
     /// Every palette the window knows, the one place that lists them: the settings' switches and a preset's editor ask here, and
     /// the layout reads and writes its names through this list. A plugin's palettes come here with the plugin registry.
     pub fn known() -> Vec<Palette> {
-        let mut all = vec![Palette::Properties, Palette::Browser, Palette::Tools, Palette::Assistant, Palette::Scripts];
+        let mut all = vec![Palette::Properties, Palette::Browser, Palette::Tools, Palette::Assistant, Palette::Scripts, Palette::Agentes];
         all.extend((0..plugin_palettes().len()).map(Palette::Plugin));
         all
     }
 
     /// Whether it is open in a window that starts afresh (and in one whose settings are from before it came).
     fn opens_at_start(self) -> bool {
-        !matches!(self, Palette::Scripts | Palette::Plugin(_))
+        !matches!(self, Palette::Scripts | Palette::Agentes | Palette::Plugin(_))
     }
 
     /// The side it docks on when it is first opened.
     fn first_side(self) -> Side {
         match self {
-            Palette::Scripts => Side::Right,
+            Palette::Scripts | Palette::Agentes => Side::Right,
             Palette::Plugin(i) => plugin_palette(i).map_or(Side::Right, |p| p.dock),
             _ => Side::Left,
         }
@@ -171,6 +173,7 @@ impl Palette {
             Palette::Tools => msg!("Tools"),
             Palette::Assistant => msg!("Assistant"),
             Palette::Scripts => msg!("Script Automation"),
+            Palette::Agentes => "Agentes",
             Palette::Plugin(i) => plugin_palette(i).map_or("plugin:unknown", |p| p.name),
         }
     }
@@ -503,6 +506,11 @@ impl Docking {
                     return;
                 }
                 let side = self.home.get(&p).copied().unwrap_or(p.first_side());
+                // BIMObras: the Agents panel wants height too: a tab of the Inspector's stack, the first time.
+                if p == Palette::Agentes && !self.home.contains_key(&p) && self.docked(Palette::Properties).is_some() {
+                    self.put(p, Target::With(Palette::Properties));
+                    return;
+                }
                 // A chat wants height: the Assistant opens as a tab of the Project Browser's stack, unless it was last put on another side.
                 match self.docked(Palette::Browser) {
                     Some(b) if p == Palette::Assistant && self.home.get(&p).is_none_or(|s| *s == b) => {
@@ -931,7 +939,7 @@ impl BimApp {
     /// A palette's title: the Project Browser's names the project, as Revit's does.
     fn palette_title(&self, p: Palette) -> String {
         match p {
-            Palette::Properties | Palette::Tools | Palette::Assistant | Palette::Scripts => t(p.label()).to_string(),
+            Palette::Properties | Palette::Tools | Palette::Assistant | Palette::Scripts | Palette::Agentes => t(p.label()).to_string(),
             Palette::Plugin(_) => p.title(),
             Palette::Browser => match self.active_family() {
                 Some(ed) => format!("{} · {}", t(p.label()), ed.title()),
@@ -956,6 +964,7 @@ impl BimApp {
             Palette::Tools => self.tool_column(ui),
             Palette::Assistant => self.assistant_palette(ui),
             Palette::Scripts => self.scripts_palette(ui),
+            Palette::Agentes => self.painel_agentes(ui),
             Palette::Plugin(i) => {
                 scroll.id_salt(("plugin-panel", i)).show(ui, |ui| self.plugin_panel_body(ui, i));
             }
