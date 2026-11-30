@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # Build an Arch Linux package from a BIMCraft Linux tarball, with makepkg:
 #
-#   $DIST/bimcraft-<version>-linux-<arch>.pkg.tar.zst     sudo pacman -U <file>
+#   $DIST/bimobras-<version>-linux-<arch>.pkg.tar.zst     sudo pacman -U <file>
 #
 # Usage: packaging/linux/arch-package.sh [--arch x86_64|aarch64|riscv64] [TARBALL]
 #
-# TARBALL defaults to $DIST/bimcraft-<version>-linux-<arch>.tar.gz, from package.sh. The architecture
+# TARBALL defaults to $DIST/bimobras-<version>-linux-<arch>.tar.gz, from package.sh. The architecture
 # defaults to the host's and may be another's: the package only holds the tarball's files, so it
 # needs no cross build. Needs makepkg (on Arch, or in the archlinux:base-devel image, as CI does)
 # and an ordinary user, which makepkg insists on.
@@ -28,7 +28,7 @@ case "$ARCH" in
   aarch64 | arm64) ARCH=aarch64 ;;
   *) echo "unsupported architecture $ARCH" >&2; exit 2 ;;
 esac
-BASENAME="bimcraft-$VERSION-linux-$ARCH"
+BASENAME="bimobras-$VERSION-linux-$ARCH"
 TARBALL="${TARBALL:-$DIST/$BASENAME.tar.gz}"
 [ -f "$TARBALL" ] || { echo "error: $TARBALL not found (run packaging/linux/package.sh --formats tar first)" >&2; exit 1; }
 for tool in makepkg bsdtar zstd; do

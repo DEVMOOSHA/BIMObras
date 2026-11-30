@@ -8,7 +8,7 @@
 # to a copy of this file. The binaries need glibc 2.35 or later and load X11, Wayland, xkbcommon
 # and EGL at run time; the freedesktop runtime has all of them, and the GPU driver comes from its
 # org.freedesktop.Platform.GL extension.
-id: io.github.ipedrax.bimcraft
+id: br.eng.obras.bim
 runtime: org.freedesktop.Platform
 runtime-version: '26.08'
 sdk: org.freedesktop.Sdk
@@ -32,11 +32,11 @@ modules:
     build-commands:
       - install -Dm755 bin/bimcraft /app/bin/bimcraft
       - install -Dm755 bin/bimcraft-cli /app/bin/bimcraft-cli
-      - install -Dm644 share/applications/io.github.ipedrax.bimcraft.desktop /app/share/applications/io.github.ipedrax.bimcraft.desktop
+      - install -Dm644 share/applications/br.eng.obras.bim.desktop /app/share/applications/br.eng.obras.bim.desktop
       # BIMCraft projects and families (.bimc, .bimf and the rest, and the earlier .bimcraft) and .ifc.
-      - install -Dm644 share/mime/packages/io.github.ipedrax.bimcraft.xml /app/share/mime/packages/io.github.ipedrax.bimcraft.xml
+      - install -Dm644 share/mime/packages/br.eng.obras.bim.xml /app/share/mime/packages/br.eng.obras.bim.xml
       # Already has the release's version and date put in by package.sh.
-      - install -Dm644 share/metainfo/io.github.ipedrax.bimcraft.metainfo.xml /app/share/metainfo/io.github.ipedrax.bimcraft.metainfo.xml
+      - install -Dm644 share/metainfo/br.eng.obras.bim.metainfo.xml /app/share/metainfo/br.eng.obras.bim.metainfo.xml
       - mkdir -p /app/share/icons /app/share/doc && cp -R share/icons/hicolor /app/share/icons/ && cp -R share/doc/bimcraft /app/share/doc/
     sources:
       - type: dir

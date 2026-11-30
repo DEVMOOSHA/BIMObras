@@ -1,11 +1,15 @@
 #!/usr/bin/env bash
-# Build and package BIMCraft for Linux (<arch> is x86_64 or aarch64, the host's, or riscv64 cross-built):
+# Build and package BIMObras (BIMCraft with the Obras brand) for Linux (<arch> is x86_64 or aarch64, the host's, or riscv64
+# cross-built):
 #
-#   $DIST/bimcraft-<version>-linux-<arch>.AppImage        any distro with glibc >= the build host's
-#   $DIST/bimcraft-<version>-linux-<arch>.AppImage.zsync  its delta updates (needs zsyncmake)
-#   $DIST/bimcraft-<version>-linux-<arch>.deb             Debian, Ubuntu, Mint, Pop!_OS, ...
-#   $DIST/bimcraft-<version>-linux-<arch>.rpm             Fedora, openSUSE, RHEL, ...
-#   $DIST/bimcraft-<version>-linux-<arch>.tar.gz          a plain tree (bin/, share/)
+#   $DIST/bimobras-<version>-linux-<arch>.AppImage        any distro with glibc >= the build host's
+#   $DIST/bimobras-<version>-linux-<arch>.AppImage.zsync  its delta updates (needs zsyncmake)
+#   $DIST/bimobras-<version>-linux-<arch>.deb             Debian, Ubuntu, Mint, Pop!_OS, ...
+#   $DIST/bimobras-<version>-linux-<arch>.rpm             Fedora, openSUSE, RHEL, ...
+#   $DIST/bimobras-<version>-linux-<arch>.tar.gz          a plain tree (bin/, share/)
+#
+# BIMObras: the id is br.eng.obras.bim (the desktop app's own, so the window finds its icon) and the programs stay bimcraft and
+# bimcraft-cli. The Obras workflow builds only the AppImage of x86_64.
 #
 # Usage: packaging/linux/package.sh [--skip-build] [--formats "appimage deb rpm tar"]
 #
@@ -22,7 +26,7 @@ set -euo pipefail
 # shellcheck source=../env.sh
 . "$(dirname "${BASH_SOURCE[0]}")/../env.sh"
 HERE="$ROOT/packaging/linux"
-APP_ID=io.github.ipedrax.bimcraft
+APP_ID=br.eng.obras.bim
 
 SKIP_BUILD=0
 FORMATS="appimage deb rpm tar"
@@ -45,10 +49,10 @@ esac
 case " $FORMATS " in
   *" appimage "*) [ -z "${CROSS_TARGET:-}" ] || { echo "error: no AppImage for a cross build: --formats \"deb rpm tar\"" >&2; exit 2; } ;;
 esac
-export BIMCRAFT_MAINTAINER="${BIMCRAFT_MAINTAINER:-IPedrax <https://github.com/IPedrax/BIMCraft>}"
-BASENAME="bimcraft-$VERSION-linux-$ARCH"
+export BIMCRAFT_MAINTAINER="${BIMCRAFT_MAINTAINER:-Obras <https://obras.eng.br>}"
+BASENAME="bimobras-$VERSION-linux-$ARCH"
 
-echo "==> BIMCraft $VERSION for Linux $ARCH ($FORMATS)"
+echo "==> BIMObras $VERSION for Linux $ARCH ($FORMATS)"
 
 if [ "$SKIP_BUILD" = 0 ]; then
   if [ -n "${CROSS_TARGET:-}" ]; then
@@ -108,7 +112,7 @@ fi
 
 # ---- AppImage ----------------------------------------------------------------------------------
 if has appimage; then
-  APPDIR="$WORK/BIMCraft.AppDir"
+  APPDIR="$WORK/BIMObras.AppDir"
   # The docs stay: the licences, the notice and the fonts' OFL go with every copy of the executable that holds the fonts.
   cp -R "$STAGE" "$APPDIR"
   ln -s usr/bin/bimcraft "$APPDIR/AppRun"
@@ -132,8 +136,8 @@ if has appimage; then
   # fetch only the blocks that changed in a newer release, through the .zsync published beside
   # each AppImage. `latest` is the newest release that isn't a pre-release; a fork's builds
   # point at its own releases through GITHUB_REPOSITORY.
-  REPO="${GITHUB_REPOSITORY:-IPedrax/BIMCraft}"
-  UPDATE_INFO="gh-releases-zsync|${REPO%%/*}|${REPO#*/}|latest|bimcraft-*-linux-$ARCH.AppImage.zsync"
+  REPO="${GITHUB_REPOSITORY:-DEVMOOSHA/BIMObras}"
+  UPDATE_INFO="gh-releases-zsync|${REPO%%/*}|${REPO#*/}|latest|bimobras-*-linux-$ARCH.AppImage.zsync"
   # Extract-and-run works without FUSE (containers, CI); the AppImage it writes embeds the static
   # runtime, so users don't need libfuse2 either. appimagetool writes the .zsync, when zsyncmake
   # is there, into the directory it runs in, hence the cd.

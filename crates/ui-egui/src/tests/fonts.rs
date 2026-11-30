@@ -49,7 +49,7 @@ fn every_package_ships_the_notice_and_the_licence_of_the_fonts() {
         ("packaging/linux/package.sh", &["copy_docs \"$STAGE/usr/share/doc/bimcraft\""][..]),
         ("packaging/linux/nfpm.yaml", &["src: ${STAGE}/usr/share/"][..]),
         ("packaging/linux/arch-package.sh", &["licenses/$pkgname/fonts/$font/OFL.txt"][..]),
-        ("packaging/linux/flatpak/io.github.ipedrax.bimcraft.bundle.yml", &["cp -R share/doc/bimcraft"][..]),
+        ("packaging/linux/flatpak/br.eng.obras.bim.bundle.yml", &["cp -R share/doc/bimcraft"][..]),
         ("packaging/macos/package.sh", &["copy_docs \"$APP/Contents/Resources\""][..]),
         (
             "packaging/windows/bimcraft.wxs",

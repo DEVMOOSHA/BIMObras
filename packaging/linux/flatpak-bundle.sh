@@ -1,22 +1,22 @@
 #!/usr/bin/env bash
 # Repackage a BIMCraft Linux tarball as a single-file Flatpak bundle:
 #
-#   $DIST/bimcraft-<version>-linux-<arch>.flatpak
+#   $DIST/bimobras-<version>-linux-<arch>.flatpak
 #
 # Usage: packaging/linux/flatpak-bundle.sh [--no-test] [TARBALL]
 #
-# TARBALL defaults to $DIST/bimcraft-<version>-linux-<arch>.tar.gz from package.sh. The bundle is
+# TARBALL defaults to $DIST/bimobras-<version>-linux-<arch>.tar.gz from package.sh. The bundle is
 # built for the host's architecture (x86_64 or aarch64), which must be the tarball's. Needs flatpak,
 # flatpak-builder and the SVG pixbuf loader (librsvg2-common) for the host's `appstreamcli compose`;
 # the freedesktop runtime and SDK the manifest names are installed per user from Flathub. Unless
 # --no-test, the bundle is then installed per user and `bimcraft-cli --version` runs inside its
 # sandbox as a smoke test.
-# Manifest: packaging/linux/flatpak/io.github.ipedrax.bimcraft.bundle.yml.
+# Manifest: packaging/linux/flatpak/br.eng.obras.bim.bundle.yml.
 set -euo pipefail
 # shellcheck source=../env.sh
 . "$(dirname "${BASH_SOURCE[0]}")/../env.sh"
 HERE="$ROOT/packaging/linux"
-APP_ID=io.github.ipedrax.bimcraft
+APP_ID=br.eng.obras.bim
 FLATHUB=https://dl.flathub.org/repo/flathub.flatpakrepo
 
 TEST=1
@@ -36,7 +36,7 @@ case "$ARCH" in
   aarch64 | arm64) ARCH=aarch64 ;;
   *) echo "unsupported architecture $ARCH" >&2; exit 2 ;;
 esac
-BASENAME="bimcraft-$VERSION-linux-$ARCH"
+BASENAME="bimobras-$VERSION-linux-$ARCH"
 TARBALL="${TARBALL:-$DIST/$BASENAME.tar.gz}"
 [ -f "$TARBALL" ] || { echo "error: $TARBALL not found (run packaging/linux/package.sh --formats tar first)" >&2; exit 1; }
 for tool in flatpak flatpak-builder; do
