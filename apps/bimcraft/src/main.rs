@@ -19,7 +19,8 @@ use serde_json::json;
 mod startup;
 mod wgpu_log;
 
-const USAGE: &str = "USAGE: bimcraft [FILE] [--sample | --highrise | --tower] [--control PORT] [--bench SCENARIO [--bench-out FILE]]
+const USAGE: &str = "BIMObras, the desktop app (BIMObras.exe on Windows, BIMObras.app on the Mac, bimcraft on Linux).
+USAGE: bimcraft [FILE] [--sample | --highrise | --tower] [--control PORT] [--bench SCENARIO [--bench-out FILE]]
   FILE       a .bimc project (or a .bimt or earlier .bimcraft) to open, a .bimf family, or an .ifc or .rvt (Revit) file to import
   --sample   start on the sample house
   --highrise start on the original 20-storey performance sample
@@ -107,7 +108,7 @@ fn main() -> ExitCode {
     let (args, control, bench) = match taken {
         Ok(taken) => taken,
         Err(e) => {
-            eprintln!("bimcraft: {e}\n\n{USAGE}");
+            eprintln!("BIMObras: {}\n\n{USAGE}", bimcraft_core::brand::para_exibir(&e));
             return ExitCode::FAILURE;
         }
     };
@@ -130,14 +131,14 @@ fn main() -> ExitCode {
                 return ExitCode::SUCCESS;
             }
             "-V" | "--version" => {
-                println!("{}", bimcraft_update::version_line(env!("CARGO_PKG_VERSION")));
+                println!("{} {}", bimcraft_ui_egui::brand::NAME, env!("CARGO_PKG_VERSION")); // BIMObras: o nome da marca
                 return ExitCode::SUCCESS;
             }
             "--sample" => session.script(SAMPLE).map(|_| ()),
             "--highrise" => session.execute("highrise", &json!({})).map(|_| ()),
             "--tower" => session.execute("tower", &json!({"annotation": true})).map(|_| ()),
             flag if flag.starts_with('-') => {
-                eprintln!("bimcraft: unknown option `{flag}`\n\n{USAGE}");
+                eprintln!("BIMObras: unknown option `{flag}`\n\n{USAGE}");
                 return ExitCode::FAILURE;
             }
             // A family opens in its own document, as a Revit file is read, once the window is up.
@@ -206,7 +207,7 @@ fn main() -> ExitCode {
     if let Some(port) = control {
         match Control::start(port, bimcraft_core::bridge::entry_path()) {
             Ok(control) => {
-                eprintln!("bimcraft: an agent can work on this project: bimcraft-cli mcp --connect {}", control.entry.port);
+                eprintln!("BIMObras: an agent can work on this project: bimcraft-cli mcp --connect {}", control.entry.port);
                 app.use_control(control);
             }
             Err(e) => problem = Some(format!("couldn't listen on port {port} for an agent: {e}")),
@@ -342,7 +343,7 @@ fn main() -> ExitCode {
             ExitCode::SUCCESS
         }
         Err(e) => {
-            eprintln!("bimcraft: {e}");
+            eprintln!("BIMObras: {}", bimcraft_core::brand::para_exibir(&e.to_string()));
             if let Some(files) = &files {
                 startup::note(&files.log, &format!("start failed on {} graphics: {e}", graphics.name()));
             }

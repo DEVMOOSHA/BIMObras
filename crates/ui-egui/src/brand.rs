@@ -102,6 +102,12 @@ pub fn rebrand(text: &str) -> &str {
     if ligada() { swap(text) } else { text }
 }
 
+/// Um texto que muda (uma mensagem do núcleo na barra de status, um erro) como a janela o mostra, sem guardar cópia: a mesma
+/// troca de [`rebrand`], que preserva os nomes de formato (`bimcraft_core::brand::para_exibir`).
+pub fn rebrand_owned(text: &str) -> String {
+    if ligada() { bimcraft_core::brand::para_exibir(text).into_owned() } else { text.to_string() }
+}
+
 /// `text` com o nome do original trocado pelo do BIMObras. Sem o nome, devolve o próprio texto; com ele, uma cópia guardada
 /// uma vez só por texto: os textos da interface são poucos e fixos, e `lang::t` devolve `&str`.
 fn swap(text: &str) -> &str {
@@ -114,7 +120,7 @@ fn swap(text: &str) -> &str {
     if let Some(done) = cache.get(text) {
         return done;
     }
-    let done: &'static str = Box::leak(text.replace(UPSTREAM_NAME, NAME).into_boxed_str());
+    let done: &'static str = Box::leak(bimcraft_core::brand::para_exibir(text).into_owned().into_boxed_str());
     cache.insert(text.to_string(), done);
     done
 }
