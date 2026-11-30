@@ -47,6 +47,8 @@ impl BimApp {
         let Some(conta) = self.conta.clone() else { return false };
         let painel = conta.painel();
         if painel.situacao.liberado() {
+            // Liberado, o menu Obras: o que chegou do Obras e o diálogo aberto (`obras.rs`).
+            self.obras_quadro(ui.ctx());
             return false;
         }
         // Onde a janela desenha a própria barra de título (Windows, Linux), ela continua: mover, minimizar e fechar.

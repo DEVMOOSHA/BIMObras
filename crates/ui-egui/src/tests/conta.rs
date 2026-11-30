@@ -33,7 +33,7 @@ fn sem_login(pasta: &Path) -> EmSegundoPlano {
 
 /// Uma conta que entrou e foi conferida agora há pouco (como o cofre e o `conta-obras.json` a guardam): a janela fica liberada,
 /// e a reconferência, sem servidor, vale a última dentro dos 7 dias.
-fn liberada(pasta: &Path) -> EmSegundoPlano {
+pub(super) fn liberada(pasta: &Path) -> EmSegundoPlano {
     let agora = obras_conta::agora_ms();
     let quem = r#"{"nome": "ZZ Engenheira Municipal", "email": "zz.engenheira@teste"}"#;
     let cofre = CofreEmMemoria::default();
@@ -47,7 +47,7 @@ fn liberada(pasta: &Path) -> EmSegundoPlano {
 }
 
 /// Quadros até `pronto`, ou dez segundos: a conta responde na thread dela.
-fn ate(h: &mut Harness<BimApp>, pronto: impl Fn(&Harness<BimApp>) -> bool) -> bool {
+pub(super) fn ate(h: &mut Harness<BimApp>, pronto: impl Fn(&Harness<BimApp>) -> bool) -> bool {
     let inicio = Instant::now();
     while !pronto(h) && inicio.elapsed() < Duration::from_secs(10) {
         h.step();

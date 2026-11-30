@@ -1291,6 +1291,8 @@ pub struct BimApp {
     pub updates: Option<bimcraft_update::Updater>,
     /// BIMObras: a conta do Obras, que o app desktop dá (`conta.rs`): uma janela começa sem ela e nunca trava.
     pub conta: Option<obras_conta::EmSegundoPlano>,
+    /// BIMObras: o menu Obras (`obras.rs`): o diálogo aberto e as respostas do Obras.
+    pub(crate) obras: obras::Estado,
     /// The Assistant palette's: the user's provider, model and key, and the chat, which the desktop app gives a network (`assistant::State::attach`): a window starts without one.
     pub assistant: assistant::State,
     /// The 3D mouse's reader, which the desktop app attaches: a window starts without one, so a test never opens a device.
@@ -2219,6 +2221,7 @@ impl BimApp {
             styled: false,
             updates: None,
             conta: None,
+            obras: obras::Estado::default(),
             assistant: assistant::State::default(),
             space_mouse: None,
             revit: None,
@@ -2512,7 +2515,7 @@ impl BimApp {
     pub(crate) fn window_title(&self, view: &str) -> String {
         let file = self.project_file_stem().map(|f| format!("{f} · ")).unwrap_or_default();
         let star = if self.dirty() { "*" } else { "" };
-        format!("{file}{}{star} · {view} · {}{}", self.session.model.name, self.cowork_title(), brand::shown())
+        format!("{file}{}{star} · {view} · {}{}{}", self.session.model.name, self.cowork_title(), self.obra_no_titulo(), brand::shown())
     }
 
     /// What the window's own title bar says: the file, the project and the view, or the project and the view when the file's name
@@ -4756,6 +4759,7 @@ impl BimApp {
                 }
                 let file = egui::Button::new(RichText::new(t("File")).color(pal().app_bar_text)).frame(false).min_size(vec2(44.0, 24.0));
                 MenuButton::from_button(file).ui(ui, |ui| self.file_menu(ui, &ctx));
+                self.menu_obras(ui); // BIMObras: o menu Obras (`obras.rs`)
                 if icon_button(ui, Icon::Open, "Open").clicked() {
                     self.guard(Pending::Open, &ctx);
                 }
@@ -8079,3 +8083,4 @@ impl eframe::App for BimApp {
 // tradução citam.
 pub mod brand;
 mod conta;
+mod obras;

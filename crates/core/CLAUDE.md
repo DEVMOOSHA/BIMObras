@@ -175,3 +175,10 @@ passes, such as `view3d::solids` for the 3D scene, don't yet: measure those thro
 
 When measuring preparation or a drawing, compare the cost per element at two sizes of the tower, not totals: the shafts per slab
 and walls per tile were found that way, and neither showed in a total at 10 storeys.
+
+## BIMObras (this fork only)
+
+`brand.rs` holds the fork's name in what its files say of the program that wrote them, and its user folder. `obras.rs` links the
+project to an obra of Obras (obras.eng.br) through project parameters, with no change to `FORMAT`, and turns the model's own reports
+(`quantities`, `steel_list`, the schedules of walls, floors, ceilings, roofs, doors and windows) into the rows Obras's
+`quantitativos_enviar` takes: only what the model measures, named in Portuguese.
